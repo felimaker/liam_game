@@ -302,6 +302,10 @@ function applyMinimapVisibility() {
   minimapWrapper.style.display = settingsConfig.showMinimap ? 'block' : 'none';
 }
 
+function applyTextSize() {
+  document.body.dataset.textSize = settingsConfig.textSize || 'grande';
+}
+
 // ============================================================================
 // COMPAÑERO ROBOT BIT-BOT
 // ============================================================================
@@ -336,6 +340,13 @@ function renderSettingsModal() {
     const active = b.dataset.age === settingsConfig.ageGroup;
     b.className = `age-btn py-2 rounded-xl border-2 font-bold cursor-pointer ${
       active ? 'border-sky-400 bg-sky-500/25 text-sky-200' : 'border-slate-700 bg-slate-900 text-slate-300'
+    }`;
+  });
+
+  document.querySelectorAll('.tsize-btn').forEach((b) => {
+    const active = b.dataset.tsize === (settingsConfig.textSize || 'grande');
+    b.className = `tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer ${
+      active ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'
     }`;
   });
 }
@@ -1624,6 +1635,15 @@ function setupEventListeners() {
       renderSettingsModal();
     });
   });
+  document.querySelectorAll('.tsize-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      settingsConfig.textSize = b.dataset.tsize;
+      applyTextSize();
+      db.save({ settings: settingsConfig });
+      sound.beep();
+      renderSettingsModal();
+    });
+  });
 
   // Tienda y Minijuegos
   document.getElementById('btn-open-shop').addEventListener('click', openShop);
@@ -1862,6 +1882,7 @@ async function bootstrap() {
   currentWorldId = saved.currentWorld || 1;
   currentTheme = getThemeById(currentWorldId);
   adaptiveState.setAgeGroup(settingsConfig.ageGroup);
+  applyTextSize();
 
   refreshMenuUI();
   rebuildMenuPreview();

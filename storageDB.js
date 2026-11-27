@@ -30,7 +30,8 @@ export const DEFAULT_CHARACTER = {
 export const DEFAULT_SETTINGS = {
   showMinimap: true,
   adaptiveDifficulty: true,
-  ageGroup: '6-8' // '6-8' | '9-11' | '12-14' | '15-17'
+  ageGroup: '6-8', // '6-8' | '9-11' | '12-14' | '15-17'
+  textSize: 'grande' // 'normal' | 'grande' | 'extra'
 };
 
 const DEFAULT_SAVE = {

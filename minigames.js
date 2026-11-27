@@ -61,9 +61,9 @@ function runTrainingRange({ theme, containerEl, robotSay, sound, onReward, onClo
 
     containerEl.innerHTML = `
       <div class="text-center">
-        <div class="text-xs font-bold uppercase text-amber-300 mb-1">🎯 Sala de Entrenamiento · Racha: ${streak}/3</div>
-        <p class="text-xs text-slate-300 mb-3">Acierta 3 seguidas para ganar una <b>Llave Dorada 🗝️</b></p>
-        <div class="bg-slate-950 border-2 border-slate-700 rounded-2xl py-4 px-3 mb-4 text-3xl font-extrabold text-yellow-300">
+        <div class="text-sm font-extrabold uppercase text-amber-300 mb-1">🎯 Sala de Entrenamiento · Racha: ${streak}/3</div>
+        <p class="game-readable text-slate-200 mb-3">Acierta 3 seguidas para ganar una <b>Llave Dorada 🗝️</b></p>
+        <div class="bg-slate-950 border-2 border-slate-700 rounded-2xl py-4 px-3 mb-4 text-4xl font-extrabold text-yellow-300">
           ${prob.question}
         </div>
         <div class="grid grid-cols-3 gap-3 mb-3">
@@ -73,7 +73,7 @@ function runTrainingRange({ theme, containerEl, robotSay, sound, onReward, onClo
             </button>
           `).join('')}
         </div>
-        <div id="mg-feedback" class="text-xs font-bold text-sky-300 min-h-[20px]"></div>
+        <div id="mg-feedback" class="game-readable font-bold text-sky-300 min-h-[24px]"></div>
       </div>
     `;
 
@@ -116,19 +116,19 @@ function runSequenceBridge({ containerEl, robotSay, sound, onReward, onClose }) 
 
   containerEl.innerHTML = `
     <div class="text-center">
-      <div class="text-xs font-bold uppercase text-sky-300 mb-1">🌉 Puente Numérico · Secuencias</div>
-      <p class="text-xs text-slate-300 mb-3">Elige el número que completa la secuencia para ganar una <b>Llave Azul 🗝️</b></p>
-      <div class="bg-slate-950 border-2 border-sky-500/50 rounded-2xl py-4 px-3 mb-4 text-2xl font-extrabold text-white tracking-wider">
+      <div class="text-sm font-extrabold uppercase text-sky-300 mb-1">🌉 Puente Numérico · Secuencias</div>
+      <p class="game-readable text-slate-200 mb-3">Elige el número que completa la secuencia para ganar una <b>Llave Azul 🗝️</b></p>
+      <div class="bg-slate-950 border-2 border-sky-500/50 rounded-2xl py-4 px-3 mb-4 text-3xl font-extrabold text-white tracking-wider">
         ${seq.join(', ')}, <span class="text-yellow-300">[ ? ]</span>
       </div>
       <div class="grid grid-cols-3 gap-3 mb-2">
         ${opts.map((o) => `
-          <button data-val="${o}" class="seq-btn arcade-btn btn-slate py-3.5 rounded-2xl font-extrabold text-xl border-2 border-slate-500 cursor-pointer">
+          <button data-val="${o}" class="seq-btn arcade-btn btn-slate py-3.5 rounded-2xl font-extrabold text-2xl border-2 border-slate-500 cursor-pointer">
             ${o}
           </button>
         `).join('')}
       </div>
-      <div id="mg-feedback" class="text-xs font-bold text-amber-300 min-h-[20px]"></div>
+      <div id="mg-feedback" class="game-readable font-bold text-amber-300 min-h-[24px]"></div>
     </div>
   `;
 
@@ -159,8 +159,8 @@ function runChestDeduction({ containerEl, robotSay, sound, onReward, onClose }) 
 
   containerEl.innerHTML = `
     <div class="text-center">
-      <div class="text-xs font-bold uppercase text-purple-300 mb-1">🕵️ Método Lógico: Deducción</div>
-      <div class="bg-slate-950 border border-purple-500/50 rounded-2xl p-3 mb-4 text-left text-xs space-y-1 text-slate-200">
+      <div class="text-sm font-extrabold uppercase text-purple-300 mb-1">🕵️ Método Lógico: Deducción</div>
+      <div class="bg-slate-950 border border-purple-500/50 rounded-2xl p-3.5 mb-4 text-left game-readable space-y-1.5 text-slate-100">
         <div class="font-bold text-purple-300 mb-1">🤖 Pistas de Bit-Bot:</div>
         <div>1️⃣ El tesoro <b>no</b> está en el cofre rojo.</div>
         <div>2️⃣ El cofre azul tiene una resta cuyo resultado es <b>5</b> (sin tesoro).</div>
@@ -204,9 +204,9 @@ function runMathBalance({ containerEl, robotSay, sound, onReward, onClose }) {
 
   containerEl.innerHTML = `
     <div class="text-center">
-      <div class="text-xs font-bold uppercase text-amber-300 mb-1">⚖️ Equilibrio Matemático</div>
-      <p class="text-xs text-slate-300 mb-3">Iguala ambos lados de la balanza para ganar <b>+1 Escudo 🛡️</b></p>
-      <div class="bg-slate-950 border-2 border-amber-500/50 rounded-2xl py-4 px-3 mb-4 text-2xl font-extrabold text-yellow-300">
+      <div class="text-sm font-extrabold uppercase text-amber-300 mb-1">⚖️ Equilibrio Matemático</div>
+      <p class="game-readable text-slate-200 mb-3">Iguala ambos lados de la balanza para ganar <b>+1 Escudo 🛡️</b></p>
+      <div class="bg-slate-950 border-2 border-amber-500/50 rounded-2xl py-4 px-3 mb-4 text-3xl font-extrabold text-yellow-300">
         ${leftA} + [ ? ] &nbsp;=&nbsp; ${rightA} + ${rightB}
       </div>
       <div class="grid grid-cols-3 gap-3">
@@ -257,8 +257,8 @@ function runMathMemory({ theme, containerEl, robotSay, sound, onReward, onClose 
   function render() {
     containerEl.innerHTML = `
       <div class="text-center">
-        <div class="text-xs font-bold uppercase text-emerald-300 mb-1">🧠 Memoria Matemática (${matches}/3)</div>
-        <p class="text-xs text-slate-300 mb-3">Une cada operación con su resultado correcto.</p>
+        <div class="text-sm font-extrabold uppercase text-emerald-300 mb-1">🧠 Memoria Matemática (${matches}/3)</div>
+        <p class="game-readable text-slate-200 mb-3">Une cada operación con su resultado correcto.</p>
         <div class="grid grid-cols-3 gap-2.5">
           ${cards.map((c, idx) => `
             <button data-idx="${idx}" ${c.matched ? 'disabled' : ''} class="mem-btn py-4 px-2 rounded-2xl border-2 font-extrabold text-sm md:text-base cursor-pointer ${
@@ -326,8 +326,8 @@ function runPotionLab({ containerEl, robotSay, sound, onReward, onClose }) {
     const sum = Array.from(picked).reduce((s, idx) => s + ingredients[idx].val, 0);
     containerEl.innerHTML = `
       <div class="text-center">
-        <div class="text-xs font-bold uppercase text-rose-300 mb-1">⚗️ Laboratorio de Pociones</div>
-        <p class="text-xs text-slate-300 mb-2">Combina 2 ingredientes que sumen exactamente <b class="text-yellow-300">${target}</b>.</p>
+        <div class="text-sm font-extrabold uppercase text-rose-300 mb-1">⚗️ Laboratorio de Pociones</div>
+        <p class="game-readable text-slate-200 mb-2">Combina 2 ingredientes que sumen exactamente <b class="text-yellow-300">${target}</b>.</p>
         <div class="text-lg font-extrabold mb-3 text-sky-300">Mezcla actual: ${sum} / ${target}</div>
         <div class="grid grid-cols-2 gap-2.5">
           ${ingredients.map((ing, idx) => `

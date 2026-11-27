@@ -70,6 +70,11 @@
       100% { transform: translate(-50%, -28px) scale(0.9); opacity: 0; }
     }
     .animate-reward { animation: rewardBurst 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Tamaño de texto configurable para explicaciones, acertijos e instrucciones */
+    body[data-text-size="normal"] .game-readable { font-size: 0.92rem; line-height: 1.35; }
+    body[data-text-size="grande"] .game-readable { font-size: 1.08rem; line-height: 1.42; }
+    body[data-text-size="extra"] .game-readable  { font-size: 1.24rem; line-height: 1.48; }
   </style>
 
   <script type="importmap">
@@ -160,11 +165,11 @@
     </div>
 
     <!-- Burbuja del Compañero Robot Bit-Bot -->
-    <div id="robot-bubble" class="fixed bottom-24 left-4 max-w-xs bg-slate-900/90 border-2 border-sky-400 rounded-2xl p-3 shadow-2xl flex items-start gap-2.5 transition-opacity duration-300 opacity-0">
-      <div class="text-2xl shrink-0">🤖</div>
+    <div id="robot-bubble" class="fixed bottom-24 left-4 max-w-sm bg-slate-900/95 border-2 border-sky-400 rounded-2xl p-3.5 shadow-2xl flex items-start gap-3 transition-opacity duration-300 opacity-0">
+      <div class="text-3xl shrink-0">🤖</div>
       <div>
-        <div class="text-[10px] font-extrabold uppercase text-sky-400">Bit-Bot · Compañero</div>
-        <div id="robot-text" class="text-xs font-semibold text-slate-100">¡Hola! Presiona [E] en los paneles para empezar.</div>
+        <div class="text-xs font-extrabold uppercase text-sky-400">Bit-Bot · Compañero</div>
+        <div id="robot-text" class="game-readable font-semibold text-slate-100 mt-0.5">¡Hola! Presiona [E] o haz Clic en los paneles para empezar.</div>
       </div>
     </div>
 
@@ -328,6 +333,15 @@
             <button data-age="15-17" class="age-btn py-2 rounded-xl border-2 font-bold cursor-pointer">15-17</button>
           </div>
         </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+          <div class="font-bold mb-2">🔡 Tamaño de Texto (Acertijos e Instrucciones)</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <button data-tsize="normal" class="tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer">Normal</button>
+            <button data-tsize="grande" class="tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer">Grande</button>
+            <button data-tsize="extra" class="tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer">Extra Grande</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -478,10 +492,10 @@
         </div>
       </div>
 
-      <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl py-3 px-3 text-center mb-2">
-        <div id="keypad-reward-badge" class="text-xs text-amber-300 font-bold mb-1">Recompensa: Abrir Puerta</div>
-        <div id="keypad-question" class="text-3xl font-extrabold text-yellow-300 tracking-wide">8 + 7 = ?</div>
-        <div id="keypad-hint-box" class="text-xs text-sky-300 font-semibold mt-1.5 hidden"></div>
+      <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl py-3.5 px-3 text-center mb-2.5">
+        <div id="keypad-reward-badge" class="game-readable text-amber-300 font-bold mb-1">Recompensa: Abrir Puerta</div>
+        <div id="keypad-question" class="text-4xl font-extrabold text-yellow-300 tracking-wide">8 + 7 = ?</div>
+        <div id="keypad-hint-box" class="game-readable text-sky-300 font-semibold mt-2 hidden"></div>
       </div>
 
       <div class="bg-emerald-950 border-4 border-slate-950 rounded-xl py-2.5 px-4 mb-3 text-right font-mono-led text-3xl font-bold text-emerald-400 tracking-widest shadow-inner min-h-[54px] flex items-center justify-end">
