@@ -2,11 +2,9 @@ import * as THREE from 'three';
 
 /**
  * character.js
- * Generador de personaje 3D con dos estilos seleccionables:
- *  - Estilo Cúbico (bloques cuadrados con bracitos en 1ra persona)
- *  - Estilo Clásico (cabeza redondeada y proporciones anchas)
- * Incluye personalización completa: colores, sombreros, accesorios de espalda,
- * bracitos duales en 1ra persona, herramientas 3D y monstruos.
+ * Generador de personaje 3D (Cúbico / Clásico), bracitos en 1ra persona,
+ * herramientas/armas con habilidades matemáticas, compañero robot Bit-Bot,
+ * cristales de conocimiento, portales y monstruos/jefes.
  */
 
 export const HERO_PRESETS = {
@@ -68,25 +66,19 @@ export const HERO_PRESETS = {
 };
 
 export const TOOL_DEFS = {
-  sword:   { id: 'sword',   name: 'Espada Láser',     icon: '🗡️', desc: 'Corta monstruos de cerca' },
-  pistol:  { id: 'pistol',  name: 'Pistola Energía',  icon: '🔫', desc: 'Dispara rayos a distancia' },
-  spear:   { id: 'spear',   name: 'Lanzador Lanzas',  icon: '🔱', desc: 'Lanza proyectiles veloces' },
-  pickaxe: { id: 'pickaxe', name: 'Pico Diamante',    icon: '⛏️', desc: 'Rompe barreras de cristal' },
-  key:     { id: 'key',     name: 'Llave Maestra',    icon: '🔑', desc: 'Abre cofres sellados' }
+  sword:   { id: 'sword',   name: 'Espada Láser',     icon: '🗡️', desc: 'Corta monstruos de cerca', price: 0 },
+  pistol:  { id: 'pistol',  name: 'Pistola de Suma',  icon: '🔫', desc: 'Dispara rayos de energía', price: 20 },
+  spear:   { id: 'spear',   name: 'Lanzador Múltiple',icon: '🔱', desc: 'Lanzas de alto daño',     price: 30 },
+  freezer: { id: 'freezer', name: 'Congelador Numérico', icon: '❄️', desc: 'Congela enemigos por 5s', price: 35 },
+  pickaxe: { id: 'pickaxe', name: 'Pico de Cristal',  icon: '⛏️', desc: 'Destruye barreras',        price: 0 }
 };
 
 export function createToolMesh(toolId) {
   const group = new THREE.Group();
 
   if (toolId === 'sword') {
-    const hilt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.25, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0x78350f })
-    );
-    const guard = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.08, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15 })
-    );
+    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 0.1), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
     guard.position.y = 0.14;
     const blade = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.72, 0.06),
@@ -94,27 +86,26 @@ export function createToolMesh(toolId) {
     );
     blade.position.y = 0.52;
     group.add(hilt, guard, blade);
-  } else if (toolId === 'pistol') {
-    const grip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.22, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x334155 })
-    );
+  } else if (toolId === 'pistol' || toolId === 'freezer') {
+    const isIce = toolId === 'freezer';
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
     const barrel = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.14, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.5 })
+      new THREE.MeshStandardMaterial({
+        color: isIce ? 0xbae6fd : 0x22d3ee,
+        emissive: isIce ? 0x38bdf8 : 0x0891b2,
+        emissiveIntensity: 0.6
+      })
     );
     barrel.position.set(0, 0.12, -0.14);
     const tip = new THREE.Mesh(
       new THREE.BoxGeometry(0.14, 0.14, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.7 })
+      new THREE.MeshStandardMaterial({ color: isIce ? 0xffffff : 0xfacc15, emissive: isIce ? 0x7dd3fc : 0xeab308, emissiveIntensity: 0.7 })
     );
     tip.position.set(0, 0.12, -0.38);
     group.add(grip, barrel, tip);
   } else if (toolId === 'spear') {
-    const shaft = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.05, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xb45309 })
-    );
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 0.08), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
     shaft.position.y = 0.35;
     const head = new THREE.Mesh(
       new THREE.BoxGeometry(0.16, 0.32, 0.08),
@@ -123,10 +114,7 @@ export function createToolMesh(toolId) {
     head.position.y = 0.98;
     group.add(shaft, head);
   } else if (toolId === 'pickaxe') {
-    const stick = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 0.68, 0.09),
-      new THREE.MeshStandardMaterial({ color: 0x92400e })
-    );
+    const stick = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.68, 0.09), new THREE.MeshStandardMaterial({ color: 0x92400e }));
     stick.position.y = 0.24;
     const head = new THREE.Mesh(
       new THREE.BoxGeometry(0.62, 0.12, 0.12),
@@ -134,22 +122,6 @@ export function createToolMesh(toolId) {
     );
     head.position.y = 0.56;
     group.add(stick, head);
-  } else if (toolId === 'key') {
-    const ring = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.24, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5 })
-    );
-    const stem = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.38, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5 })
-    );
-    stem.position.y = 0.28;
-    const tooth = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.08, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15 })
-    );
-    tooth.position.set(0.08, 0.42, 0);
-    group.add(ring, stem, tooth);
   }
 
   return group;
@@ -174,26 +146,14 @@ function buildHatMesh(hatType) {
     glass.position.y = -0.18;
     g.add(glass);
   } else if (hatType === 'ninja') {
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.14, 0.52),
-      new THREE.MeshStandardMaterial({ color: 0xef4444 })
-    );
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 0.52), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
     band.position.y = -0.1;
     g.add(band);
   } else if (hatType === 'pirate') {
-    const brim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.1, 0.64),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
-    const top = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.22, 0.44),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a })
-    );
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 0.64), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.44), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
     top.position.y = 0.14;
-    const emblem = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.12, 0.05),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-    );
+    const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
     emblem.position.set(0, 0.14, -0.23);
     g.add(brim, top, emblem);
   }
@@ -203,10 +163,7 @@ function buildHatMesh(hatType) {
 function buildBackAccessory(backType) {
   const g = new THREE.Group();
   if (backType === 'cape') {
-    const cape = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.85, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 })
-    );
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.85, 0.06), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 }));
     cape.position.set(0, -0.15, 0.18);
     cape.rotation.x = 0.12;
     g.add(cape);
@@ -238,9 +195,6 @@ function buildBackAccessory(backType) {
   return g;
 }
 
-/**
- * Construye el personaje 3D completo (estilo Cúbico o estilo Clásico).
- */
 export function createBlockyCharacter(config) {
   const isClassic = config.bodyStyle === 'clasico';
   const root = new THREE.Group();
@@ -357,12 +311,8 @@ export function createBlockyCharacter(config) {
   };
 }
 
-/**
- * Bracitos cúbicos visibles en 1ra Persona (Brazo Izquierdo + Brazo Derecho con herramienta).
- */
 export function createFirstPersonArms(config) {
   const root = new THREE.Group();
-
   const sleeveMat = new THREE.MeshStandardMaterial({ color: config.shirtColor, roughness: 0.5 });
   const skinMat = new THREE.MeshStandardMaterial({ color: config.skinColor, roughness: 0.6 });
 
@@ -423,6 +373,62 @@ export function createFirstPersonArms(config) {
       }
     }
   };
+}
+
+/**
+ * Compañero Robot flotante 3D ("Bit-Bot") que acompaña al jugador.
+ */
+export function createRobotCompanion() {
+  const group = new THREE.Group();
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.55, 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.3 })
+  );
+  const visor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.18, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0x0f172a })
+  );
+  visor.position.set(0, 0.05, -0.22);
+
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.02), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+  eyeL.position.set(-0.1, 0.05, -0.25);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.02), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+  eyeR.position.set(0.1, 0.05, -0.25);
+
+  const antenna = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, 0.06), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+  antenna.position.y = 0.4;
+
+  group.add(body, visor, eyeL, eyeR, antenna);
+  return group;
+}
+
+export function createCrystalMesh(hexColor = 0x22d3ee) {
+  const mesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.52, 0),
+    new THREE.MeshStandardMaterial({
+      color: hexColor,
+      emissive: hexColor,
+      emissiveIntensity: 0.6,
+      roughness: 0.15
+    })
+  );
+  mesh.castShadow = true;
+  return mesh;
+}
+
+export function createPortalMesh(hexColor = 0xa855f7) {
+  const group = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.6, 0.22, 12, 28),
+    new THREE.MeshStandardMaterial({ color: hexColor, emissive: hexColor, emissiveIntensity: 0.7 })
+  );
+  const core = new THREE.Mesh(
+    new THREE.CircleGeometry(1.4, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  group.add(ring, core);
+  return group;
 }
 
 export function createMonsterMesh(colorHex = '#dc2626') {

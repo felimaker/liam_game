@@ -1,24 +1,24 @@
 /**
  * storageDB.js
  * Base de datos local ligera en el navegador (IndexedDB con respaldo en localStorage)
- * para guardar partidas, nombre del avatar, personalización, atributos y avance en los 20 mundos.
+ * para guardar partidas, nombre del avatar, monedas, llaves, cristales, armas, configuraciones y avance.
  */
 
 const DB_NAME = 'LiamOne_LiteDB';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = 'player_progress';
-const FALLBACK_KEY = 'liam_one_lite_db_v3';
+const FALLBACK_KEY = 'liam_one_lite_db_v4';
 
 export const DEFAULT_CHARACTER = {
   avatarName: 'Liam',
-  bodyStyle: 'cubico',       // 'cubico' | 'clasico'
-  viewMode: 'first_person',  // 'first_person' | 'third_person'
+  bodyStyle: 'cubico',
+  viewMode: 'first_person',
   skinColor: '#f1c27d',
   shirtColor: '#0ea5e9',
   pantsColor: '#1e3a8a',
   hairColor: '#451a03',
-  hat: 'none',               // 'none' | 'crown' | 'helmet' | 'ninja' | 'pirate'
-  back: 'cape',              // 'none' | 'cape' | 'jetpack' | 'wings'
+  hat: 'none',
+  back: 'cape',
   stats: {
     vitality: 1,
     agility: 1,
@@ -27,12 +27,26 @@ export const DEFAULT_CHARACTER = {
   }
 };
 
+export const DEFAULT_SETTINGS = {
+  showMinimap: true,
+  adaptiveDifficulty: true,
+  ageGroup: '6-8' // '6-8' | '9-11' | '12-14' | '15-17'
+};
+
 const DEFAULT_SAVE = {
   id: 'main_profile',
   unlockedWorld: 1,
   currentWorld: 1,
-  selectedSkin: 'explorador_azul',
+  coins: 25,
+  crystals: {
+    add: 0,
+    sub: 0,
+    mult: 0,
+    div: 0
+  },
+  purchasedWeapons: ['sword'],
   character: structuredClone(DEFAULT_CHARACTER),
+  settings: structuredClone(DEFAULT_SETTINGS),
   totalProblemsSolved: 0,
   totalMonstersDefeated: 0,
   worldStats: {}
@@ -44,15 +58,9 @@ function normalizeCharacter(charObj = {}) {
     ...charObj,
     stats: { ...DEFAULT_CHARACTER.stats, ...(charObj.stats || {}) }
   };
-  if (merged.bodyStyle !== 'cubico' && merged.bodyStyle !== 'clasico') {
-    merged.bodyStyle = 'cubico';
-  }
-  if (merged.viewMode !== 'first_person' && merged.viewMode !== 'third_person') {
-    merged.viewMode = 'first_person';
-  }
-  if (!merged.avatarName || !merged.avatarName.trim()) {
-    merged.avatarName = 'Liam';
-  }
+  if (merged.bodyStyle !== 'cubico' && merged.bodyStyle !== 'clasico') merged.bodyStyle = 'cubico';
+  if (merged.viewMode !== 'first_person' && merged.viewMode !== 'third_person') merged.viewMode = 'first_person';
+  if (!merged.avatarName || !merged.avatarName.trim()) merged.avatarName = 'Liam';
   return merged;
 }
 
@@ -83,6 +91,8 @@ class LiteDatabase {
         this.cache = {
           ...DEFAULT_SAVE,
           ...saved,
+          crystals: { ...DEFAULT_SAVE.crystals, ...(saved.crystals || {}) },
+          settings: { ...DEFAULT_SETTINGS, ...(saved.settings || {}) },
           character: normalizeCharacter(saved.character)
         };
       } else {
@@ -96,6 +106,8 @@ class LiteDatabase {
         this.cache = {
           ...DEFAULT_SAVE,
           ...parsed,
+          crystals: { ...DEFAULT_SAVE.crystals, ...(parsed.crystals || {}) },
+          settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
           character: normalizeCharacter(parsed.character)
         };
       } catch {
@@ -126,9 +138,7 @@ class LiteDatabase {
   }
 
   getData() {
-    if (!this.cache) {
-      this.cache = structuredClone(DEFAULT_SAVE);
-    }
+    if (!this.cache) this.cache = structuredClone(DEFAULT_SAVE);
     return this.cache;
   }
 
@@ -138,14 +148,12 @@ class LiteDatabase {
       localStorage.setItem(FALLBACK_KEY, JSON.stringify(this.cache));
     } catch { /* ignore */ }
     if (this.db) {
-      try {
-        await this._writeIDB(this.cache);
-      } catch { /* ignore */ }
+      try { await this._writeIDB(this.cache); } catch { /* ignore */ }
     }
     return this.cache;
   }
 
-  async recordWorldCompletion(worldId, { stars, timeSeconds, problemsSolved, monstersDefeated }) {
+  async recordWorldCompletion(worldId, { stars, timeSeconds, problemsSolved, monstersDefeated, coinsEarned }) {
     const data = this.getData();
     const prev = data.worldStats[worldId] || { stars: 0, bestTime: Infinity, problemsSolved: 0 };
 
@@ -164,6 +172,7 @@ class LiteDatabase {
     return this.save({
       unlockedWorld: nextUnlocked,
       currentWorld: nextUnlocked,
+      coins: (data.coins || 0) + (coinsEarned || 0),
       totalProblemsSolved: data.totalProblemsSolved + problemsSolved,
       totalMonstersDefeated: data.totalMonstersDefeated + monstersDefeated,
       worldStats: updatedStats

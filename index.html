@@ -82,48 +82,81 @@
 
   <!-- HUD EN JUEGO -->
   <div id="hud" class="fixed inset-0 pointer-events-none hidden z-20">
-    <div class="flex items-start justify-between px-4 py-3 md:px-6 gap-2 flex-wrap">
-      <div class="flex items-center gap-2 flex-wrap">
+    <!-- Barra Superior -->
+    <div class="flex items-start justify-between px-4 py-3 md:px-5 gap-2">
+      <!-- Izquierda: Avatar, Mundo, Monedas, Llaves -->
+      <div class="flex items-center gap-2 flex-wrap max-w-[65%]">
         <div class="bg-slate-900/85 backdrop-blur-md border-2 border-purple-500/60 rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
           <span>👤</span>
           <span id="hud-avatar-name" class="font-bold text-sm text-purple-300">Liam</span>
         </div>
 
-        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-1.5 flex items-center gap-2 shadow-lg">
-          <span id="hud-world-icon" class="text-xl">🌿</span>
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-lg">
+          <span id="hud-world-icon" class="text-xl">🌳</span>
           <div>
-            <div id="hud-world-name" class="font-bold text-sm leading-tight text-yellow-300">Mundo 1</div>
-            <div id="hud-section" class="text-xs text-slate-300 font-semibold">Sección 1/10</div>
+            <div id="hud-world-name" class="font-bold text-xs md:text-sm leading-tight text-yellow-300">Mundo 1</div>
+            <div id="hud-section" class="text-[11px] text-slate-300 font-semibold">Sección 1/10</div>
           </div>
         </div>
 
-        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-2 flex items-center gap-2 shadow-lg">
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-amber-500/50 rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
+          <span>🪙</span>
+          <span id="hud-coins" class="font-bold text-sm text-amber-300">25</span>
+        </div>
+
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-sky-500/50 rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-lg text-xs font-bold">
+          <span>🗝️</span>
+          <span id="hud-keys" class="text-sky-300">A:0 D:0</span>
+        </div>
+
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
           <span class="text-emerald-400">🧮</span>
-          <span id="hud-problems" class="font-bold text-sm md:text-base">0/21</span>
+          <span id="hud-problems" class="font-bold text-sm">0/21</span>
         </div>
 
-        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-2 flex items-center gap-2 shadow-lg">
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3 py-1.5 flex items-center gap-1.5 shadow-lg">
           <span class="text-sky-400">⏱️</span>
-          <span id="hud-timer" class="font-mono-led font-bold text-sm md:text-base">00:00</span>
+          <span id="hud-timer" class="font-mono-led font-bold text-sm">00:00</span>
+        </div>
+
+        <!-- Vidas y Escudos -->
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/60 rounded-xl px-3 py-1.5 shadow-lg flex items-center gap-2">
+          <span id="hud-hearts" class="text-base md:text-lg tracking-wide">❤️❤️❤️❤️❤️</span>
+          <span id="hud-shields" class="text-sm font-bold text-sky-300">🛡️1</span>
         </div>
       </div>
 
-      <!-- Barra de Vida -->
-      <div class="bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/60 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-1.5">
-        <div id="hud-hearts" class="text-xl md:text-2xl tracking-wider">❤️❤️❤️❤️❤️</div>
-      </div>
+      <!-- Derecha: Botones + Mini-Mapa -->
+      <div class="flex flex-col items-end gap-2">
+        <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap justify-end">
+          <button id="btn-open-shop" title="Tienda Matemática [B]" class="arcade-btn btn-amber px-2.5 py-1.5 rounded-xl border border-amber-300 font-bold text-xs cursor-pointer">
+            🛒 Tienda [B]
+          </button>
+          <button id="btn-camera" title="Cambiar Vista [V]" class="arcade-btn btn-blue px-2.5 py-1.5 rounded-xl border border-blue-400 font-bold text-xs cursor-pointer">
+            🖐️ 1ra [V]
+          </button>
+          <button id="btn-hud-settings" title="Configuración" class="arcade-btn btn-slate px-2.5 py-1.5 rounded-xl border border-slate-500 font-bold text-xs cursor-pointer">
+            ⚙️
+          </button>
+          <button id="btn-pause" title="Pausa (ESC)" class="arcade-btn btn-slate px-2.5 py-1.5 rounded-xl border border-slate-500 font-bold text-xs cursor-pointer">
+            ⏸️
+          </button>
+        </div>
 
-      <!-- Botones Derecha -->
-      <div class="flex items-center gap-2 pointer-events-auto">
-        <button id="btn-camera" title="Cambiar Vista 1ra / 3ra Persona (V)" class="arcade-btn btn-blue px-3 py-2 rounded-xl border border-blue-400 font-bold text-xs md:text-sm cursor-pointer">
-          🖐️ 1ra Persona [V]
-        </button>
-        <button id="btn-sound" title="Silenciar/Activar" class="arcade-btn btn-slate px-3 py-2 rounded-xl border border-slate-500 font-bold text-base cursor-pointer">
-          🔊
-        </button>
-        <button id="btn-pause" title="Pausa (ESC)" class="arcade-btn btn-slate px-3.5 py-2 rounded-xl border border-slate-500 font-bold text-xs md:text-sm cursor-pointer">
-          ⏸️ Pausa
-        </button>
+        <!-- Mini-Mapa Superior Derecho -->
+        <div id="minimap-wrapper" class="bg-slate-950/85 backdrop-blur-md border-2 border-sky-400/70 rounded-2xl p-1.5 shadow-2xl">
+          <canvas id="minimap-canvas" width="136" height="136" class="rounded-xl block"></canvas>
+          <div class="text-[9px] text-center text-sky-300 font-bold mt-0.5 tracking-wider uppercase">Mini-Mapa</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Burbuja del Compañero Robot Bit-Bot -->
+    <div id="robot-bubble" class="fixed bottom-24 left-4 max-w-xs bg-slate-900/90 border-2 border-sky-400 rounded-2xl p-3 shadow-2xl flex items-start gap-2.5 transition-opacity duration-300 opacity-0">
+      <div class="text-2xl shrink-0">🤖</div>
+      <div>
+        <div class="text-[10px] font-extrabold uppercase text-sky-400">Bit-Bot · Compañero</div>
+        <div id="robot-text" class="text-xs font-semibold text-slate-100">¡Hola! Presiona [E] en los paneles para empezar.</div>
       </div>
     </div>
 
@@ -144,38 +177,34 @@
     <div class="fixed bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900/90 backdrop-blur-md border-2 border-slate-600 rounded-2xl p-2 shadow-2xl">
       <div id="hotbar-slots" class="flex items-center gap-1.5"></div>
     </div>
-
-    <div class="fixed bottom-3 left-3 bg-slate-900/65 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 hidden lg:block">
-      <span class="font-bold text-yellow-300">WASD</span> Mover ·
-      <span class="font-bold text-yellow-300">Espacio</span> Saltar ·
-      <span class="font-bold text-yellow-300">E</span> Usar ·
-      <span class="font-bold text-yellow-300">Clic/F</span> Atacar ·
-      <span class="font-bold text-yellow-300">1-5</span> Herramienta ·
-      <span class="font-bold text-yellow-300">V</span> Vista
-    </div>
   </div>
 
   <!-- PANTALLA DE INICIO -->
   <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="max-w-2xl w-full bg-slate-900/95 border-4 border-slate-700 rounded-3xl p-5 md:p-7 shadow-2xl text-center animate-pop my-auto">
-      <div class="flex items-center justify-center gap-2 mb-2 flex-wrap">
+    <div class="max-w-2xl w-full bg-slate-900/95 border-4 border-slate-700 rounded-3xl p-5 md:p-6 shadow-2xl text-center animate-pop my-auto">
+      <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
         <span class="bg-yellow-400 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full tracking-wider uppercase">
-          20 Reinos · 1° a 3° Primaria
+          20 Reinos · Edades 6 a 17 años
         </span>
-        <span id="db-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs px-3 py-1 rounded-full">
-          💾 Guardado en Navegador: Mundo 1/20
-        </span>
+        <div class="flex items-center gap-2">
+          <span id="db-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs px-3 py-1 rounded-full">
+            💾 Mundo 1/20
+          </span>
+          <button id="btn-menu-settings" class="arcade-btn btn-slate px-3 py-1 rounded-full text-xs font-bold border border-slate-500 cursor-pointer">
+            ⚙️ Config
+          </button>
+        </div>
       </div>
 
       <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_0_#1e293b] mb-1">
         LIAM ONE
       </h1>
-      <p class="text-sky-300 font-bold text-base md:text-lg mb-4">
-        Aventura 3D de Bloques, Herramientas y Retos Matemáticos
+      <p class="text-sky-300 font-bold text-sm md:text-base mb-4">
+        Aventura 3D Matemática · Robot Bit-Bot, Minijuegos, Cristales y Jefes
       </p>
 
-      <!-- Selector de Vista (1ra Persona vs 3ra Persona) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4 text-left">
+      <!-- Selector de Vista -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3.5 text-left">
         <button id="btn-view-fp" class="view-select-btn p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 flex items-center gap-3 cursor-pointer transition-all">
           <span class="text-3xl">🖐️</span>
           <div>
@@ -192,10 +221,10 @@
         </button>
       </div>
 
-      <!-- Tarjeta del Avatar con Nombre Editable + Botón Personalizar -->
-      <div class="bg-slate-800/85 border-2 border-purple-500/50 rounded-2xl p-3.5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+      <!-- Tarjeta del Avatar -->
+      <div class="bg-slate-800/85 border-2 border-purple-500/50 rounded-2xl p-3.5 mb-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
         <div class="flex items-center gap-3 w-full sm:w-auto">
-          <div id="menu-hero-badge" class="text-3xl bg-slate-900 p-2.5 rounded-2xl border border-slate-700 shrink-0">🧑</div>
+          <div id="menu-hero-badge" class="text-3xl bg-slate-900 p-2.5 rounded-2xl border border-slate-700 shrink-0">🟦</div>
           <div class="flex-1">
             <label for="input-avatar-name" class="block text-[11px] font-extrabold uppercase text-purple-300 mb-0.5">
               Nombre de tu Avatar (Editable):
@@ -211,33 +240,102 @@
       </div>
 
       <!-- Tarjeta del Mundo Actual -->
-      <div class="bg-slate-800/90 border-2 border-sky-500/50 rounded-2xl p-4 mb-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+      <div class="bg-slate-800/90 border-2 border-sky-500/50 rounded-2xl p-3.5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
         <div class="flex items-center gap-3">
-          <div id="menu-world-icon" class="text-4xl bg-slate-900 p-3 rounded-2xl border border-slate-700">🌿</div>
+          <div id="menu-world-icon" class="text-4xl bg-slate-900 p-3 rounded-2xl border border-slate-700">🌳</div>
           <div>
             <div id="menu-world-grade" class="text-xs font-extrabold uppercase text-sky-400">Mundo 1 · 1° Primaria</div>
-            <div id="menu-world-name" class="text-lg md:text-xl font-extrabold text-white">Reino de los Bloques Verdes</div>
-            <div id="menu-world-math" class="text-xs md:text-sm text-emerald-300 font-semibold">Sumas básicas (1 - 15) · 10 Secciones · 21 Retos</div>
+            <div id="menu-world-name" class="text-lg font-extrabold text-white">El Bosque de los Números Perdidos</div>
+            <div id="menu-world-math" class="text-xs text-emerald-300 font-semibold">Sumas y restas sencillas</div>
           </div>
         </div>
         <button id="btn-open-map" class="arcade-btn btn-amber px-4 py-2.5 rounded-xl font-bold text-sm border border-amber-300 shrink-0 cursor-pointer">
-          🗺️ Mapa (20 Mundos)
+          🗺️ Mapa Progresión
         </button>
       </div>
 
-      <button id="btn-play" class="arcade-btn btn-green w-full py-4 rounded-2xl font-extrabold text-xl md:text-2xl tracking-wide text-white border-2 border-emerald-300 cursor-pointer">
+      <button id="btn-play" class="arcade-btn btn-green w-full py-3.5 rounded-2xl font-extrabold text-xl md:text-2xl tracking-wide text-white border-2 border-emerald-300 cursor-pointer">
         ▶ ¡JUGAR MUNDO <span id="play-world-num">1</span>!
       </button>
 
-      <div class="grid grid-cols-3 gap-2 mt-4 text-xs bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+      <div class="grid grid-cols-4 gap-2 mt-3.5 text-xs bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+        <div>🪙 Monedas: <span id="stat-coins" class="font-bold text-amber-300">25</span></div>
         <div>⭐ Estrellas: <span id="stat-stars" class="font-bold text-yellow-300">0</span></div>
-        <div>🧮 Resueltos: <span id="stat-solved" class="font-bold text-emerald-300">0</span></div>
-        <div>👾 Monstruos: <span id="stat-monsters" class="font-bold text-rose-300">0</span></div>
+        <div>💎 Cristales: <span id="stat-crystals" class="font-bold text-sky-300">0</span></div>
+        <div>🧮 Retos: <span id="stat-solved" class="font-bold text-emerald-300">0</span></div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL TALLER DE PERSONALIZACIÓN DE HÉROE 3D -->
+  <!-- MODAL DE CONFIGURACIONES -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="max-w-md w-full bg-slate-900 border-4 border-slate-600 rounded-3xl p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-extrabold text-sky-300">⚙️ Configuraciones</h2>
+        <button id="btn-close-settings" class="bg-slate-800 hover:bg-slate-700 px-3 py-1 rounded-xl font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex items-center justify-between">
+          <div>
+            <div class="font-bold">🗺️ Mostrar Mini-Mapa</div>
+            <div class="text-xs text-slate-400">Radar en la parte superior derecha</div>
+          </div>
+          <button id="toggle-minimap" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">ACTIVADO</button>
+        </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex items-center justify-between">
+          <div>
+            <div class="font-bold">🧠 Dificultad Adaptativa</div>
+            <div class="text-xs text-slate-400">Se ajusta automáticamente a tus aciertos</div>
+          </div>
+          <button id="toggle-adaptive" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">ACTIVADA</button>
+        </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex items-center justify-between">
+          <div>
+            <div class="font-bold">🔊 Efectos de Sonido</div>
+            <div class="text-xs text-slate-400">Audio arcade procedural</div>
+          </div>
+          <button id="toggle-sound" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">ACTIVADO</button>
+        </div>
+
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+          <div class="font-bold mb-2">🎓 Rango de Edad (6 a 17 años)</div>
+          <div class="grid grid-cols-4 gap-1.5 text-xs">
+            <button data-age="6-8" class="age-btn py-2 rounded-xl border-2 font-bold cursor-pointer">6-8</button>
+            <button data-age="9-11" class="age-btn py-2 rounded-xl border-2 font-bold cursor-pointer">9-11</button>
+            <button data-age="12-14" class="age-btn py-2 rounded-xl border-2 font-bold cursor-pointer">12-14</button>
+            <button data-age="15-17" class="age-btn py-2 rounded-xl border-2 font-bold cursor-pointer">15-17</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TIENDA MATEMÁTICA -->
+  <div id="shop-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="max-w-lg w-full bg-slate-900 border-4 border-amber-500/70 rounded-3xl p-5 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-2xl font-extrabold text-amber-300">🛒 Tienda de Bit-Bot</h2>
+          <p class="text-xs text-slate-300">Monedas disponibles: <b id="shop-coins" class="text-amber-300">0 🪙</b></p>
+        </div>
+        <button id="btn-close-shop" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">Volver</button>
+      </div>
+      <div id="shop-items" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[60vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL MINIJUEGOS / MÉTODOS LÓGICOS / JEFE -->
+  <div id="minigame-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="max-w-md w-full bg-slate-900 border-4 border-sky-500/70 rounded-3xl p-5 shadow-2xl animate-pop relative">
+      <button id="btn-close-minigame" class="absolute top-3 right-3 text-slate-400 hover:text-white font-bold text-xl px-2 cursor-pointer">✕</button>
+      <div id="minigame-container"></div>
+    </div>
+  </div>
+
+  <!-- MODAL TALLER DE HÉROE 3D -->
   <div id="character-studio-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
     <div class="max-w-4xl w-full max-h-[92vh] bg-slate-900 border-4 border-purple-500/70 rounded-3xl p-5 md:p-6 flex flex-col shadow-2xl animate-pop overflow-hidden">
       <div class="flex items-center justify-between mb-3">
@@ -251,7 +349,6 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-4 overflow-y-auto pr-1">
-        <!-- Columna Izquierda: Vista Previa 3D + Presets -->
         <div class="md:col-span-5 flex flex-col gap-3">
           <div class="bg-gradient-to-b from-sky-900/60 to-slate-950 border-2 border-slate-700 rounded-2xl relative overflow-hidden h-64 flex items-center justify-center">
             <canvas id="studio-preview-canvas" class="w-full h-full"></canvas>
@@ -266,18 +363,13 @@
           </div>
         </div>
 
-        <!-- Columna Derecha: Controles de Personalización -->
         <div class="md:col-span-7 flex flex-col gap-3 text-left">
-          <!-- Nombre del Avatar -->
           <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
-            <label for="studio-avatar-name" class="block text-xs font-bold uppercase text-purple-300 mb-1.5">
-              ✏️ Nombre del Avatar
-            </label>
+            <label for="studio-avatar-name" class="block text-xs font-bold uppercase text-purple-300 mb-1.5">✏️ Nombre del Avatar</label>
             <input id="studio-avatar-name" type="text" maxlength="18" value="Liam" placeholder="Escribe el nombre..."
               class="w-full bg-slate-900 border-2 border-slate-600 focus:border-purple-400 rounded-xl px-3 py-1.5 text-sm font-bold text-white outline-none" />
           </div>
 
-          <!-- Estilo de Cuerpo -->
           <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
             <div class="text-xs font-bold uppercase text-slate-300 mb-2">🧱 Estilo de Cuerpo</div>
             <div class="grid grid-cols-2 gap-2">
@@ -286,42 +378,21 @@
             </div>
           </div>
 
-          <!-- Colores -->
           <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
             <div class="text-xs font-bold uppercase text-slate-300 mb-2">🎨 Colores del Personaje</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div>
-                <div class="text-slate-400 mb-1">Piel</div>
-                <div id="colors-skin" class="flex gap-1 flex-wrap"></div>
-              </div>
-              <div>
-                <div class="text-slate-400 mb-1">Camisa</div>
-                <div id="colors-shirt" class="flex gap-1 flex-wrap"></div>
-              </div>
-              <div>
-                <div class="text-slate-400 mb-1">Pantalón</div>
-                <div id="colors-pants" class="flex gap-1 flex-wrap"></div>
-              </div>
-              <div>
-                <div class="text-slate-400 mb-1">Pelo</div>
-                <div id="colors-hair" class="flex gap-1 flex-wrap"></div>
-              </div>
+              <div><div class="text-slate-400 mb-1">Piel</div><div id="colors-skin" class="flex gap-1 flex-wrap"></div></div>
+              <div><div class="text-slate-400 mb-1">Camisa</div><div id="colors-shirt" class="flex gap-1 flex-wrap"></div></div>
+              <div><div class="text-slate-400 mb-1">Pantalón</div><div id="colors-pants" class="flex gap-1 flex-wrap"></div></div>
+              <div><div class="text-slate-400 mb-1">Pelo</div><div id="colors-hair" class="flex gap-1 flex-wrap"></div></div>
             </div>
           </div>
 
-          <!-- Accesorios -->
           <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div class="text-xs font-bold uppercase text-slate-300 mb-1.5">👑 Sombrero / Casco</div>
-              <div id="studio-hats" class="flex gap-1.5 flex-wrap"></div>
-            </div>
-            <div>
-              <div class="text-xs font-bold uppercase text-slate-300 mb-1.5">🎒 Espalda</div>
-              <div id="studio-backs" class="flex gap-1.5 flex-wrap"></div>
-            </div>
+            <div><div class="text-xs font-bold uppercase text-slate-300 mb-1.5">👑 Sombrero / Casco</div><div id="studio-hats" class="flex gap-1.5 flex-wrap"></div></div>
+            <div><div class="text-xs font-bold uppercase text-slate-300 mb-1.5">🎒 Espalda</div><div id="studio-backs" class="flex gap-1.5 flex-wrap"></div></div>
           </div>
 
-          <!-- Características / Atributos -->
           <div class="bg-slate-800/80 border border-amber-500/40 rounded-2xl p-3">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold uppercase text-amber-300">⚡ Características del Héroe</span>
@@ -336,13 +407,13 @@
     </div>
   </div>
 
-  <!-- MODAL MAPA DE 20 MUNDOS -->
+  <!-- MODAL MAPA DE PROGRESIÓN (20 MUNDOS + CRISTALES) -->
   <div id="world-map-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
     <div class="max-w-4xl w-full max-h-[90vh] bg-slate-900 border-4 border-slate-700 rounded-3xl p-5 md:p-6 flex flex-col shadow-2xl animate-pop">
-      <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div>
-          <h2 class="text-2xl md:text-3xl font-extrabold text-yellow-300">🗺️ Mapa de los 20 Reinos</h2>
-          <p class="text-xs md:text-sm text-slate-300">Avanza superando cada mundo para desbloquear el siguiente nivel escolar.</p>
+          <h2 class="text-2xl md:text-3xl font-extrabold text-yellow-300">🗺️ Mapa de Progresión (20 Reinos)</h2>
+          <p class="text-xs md:text-sm text-slate-300">Visualiza mundos, estrellas de dominio y cristales de conocimiento.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-reset-db" class="arcade-btn btn-red px-3 py-1.5 rounded-xl text-xs font-bold border border-red-400 cursor-pointer">
@@ -351,6 +422,9 @@
           <button id="btn-close-map" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-1.5 rounded-xl font-bold text-lg cursor-pointer">✕</button>
         </div>
       </div>
+
+      <!-- Barra de Cristales de Conocimiento -->
+      <div id="progression-crystals" class="grid grid-cols-4 gap-2 mb-3 bg-slate-800/80 border border-slate-700 rounded-2xl p-2.5 text-xs font-bold text-center"></div>
 
       <div id="world-map-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 overflow-y-auto pr-1"></div>
     </div>
@@ -362,37 +436,36 @@
       <h2 class="text-3xl font-extrabold mb-2">⏸️ PAUSA</h2>
       <p class="text-slate-400 text-sm mb-5">Tu progreso de sección está a salvo.</p>
       <div class="flex flex-col gap-3">
-        <button id="btn-resume" class="arcade-btn btn-green py-3 rounded-2xl font-bold text-xl border border-emerald-300 cursor-pointer">
-          ▶ Continuar
-        </button>
-        <button id="btn-respawn-pause" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-lg border border-blue-300 cursor-pointer">
-          🔄 Ir al Checkpoint (R)
-        </button>
-        <button id="btn-quit" class="arcade-btn btn-red py-3 rounded-2xl font-bold text-lg border border-red-300 cursor-pointer">
-          🏠 Menú Principal
-        </button>
+        <button id="btn-resume" class="arcade-btn btn-green py-3 rounded-2xl font-bold text-xl border border-emerald-300 cursor-pointer">▶ Continuar</button>
+        <button id="btn-pause-settings" class="arcade-btn btn-slate py-2.5 rounded-2xl font-bold text-base border border-slate-500 cursor-pointer">⚙️ Configuraciones</button>
+        <button id="btn-respawn-pause" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-lg border border-blue-300 cursor-pointer">🔄 Ir al Checkpoint (R)</button>
+        <button id="btn-quit" class="arcade-btn btn-red py-3 rounded-2xl font-bold text-lg border border-red-300 cursor-pointer">🏠 Menú Principal</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL TECLADO NUMÉRICO -->
+  <!-- MODAL TECLADO NUMÉRICO CON PISTAS DEL ROBOT -->
   <div id="keypad-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
     <div id="keypad-box" class="max-w-sm w-full bg-slate-800 border-4 border-slate-600 rounded-3xl p-5 shadow-2xl animate-pop transition-colors duration-200">
       <div class="flex items-center justify-between mb-2">
         <span id="keypad-title" class="text-xs font-extrabold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/50 px-3 py-1 rounded-full">
           🔐 CLAVE
         </span>
-        <button id="btn-keypad-close" class="text-slate-400 hover:text-white font-bold text-xl px-2 cursor-pointer">✕</button>
-      </div>
-
-      <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl py-3.5 px-3 text-center mb-3">
-        <div id="keypad-reward-badge" class="text-xs text-amber-300 font-bold mb-1">Recompensa: Abrir Puerta</div>
-        <div id="keypad-question" class="text-3xl md:text-4xl font-extrabold text-yellow-300 tracking-wide">
-          8 + 7 = ?
+        <div class="flex items-center gap-2">
+          <button id="btn-keypad-hint" class="bg-sky-500/20 hover:bg-sky-500/40 text-sky-300 border border-sky-400/50 px-2.5 py-0.5 rounded-full text-xs font-bold cursor-pointer">
+            🤖 Pista
+          </button>
+          <button id="btn-keypad-close" class="text-slate-400 hover:text-white font-bold text-xl px-1 cursor-pointer">✕</button>
         </div>
       </div>
 
-      <div class="bg-emerald-950 border-4 border-slate-950 rounded-xl py-2.5 px-4 mb-3.5 text-right font-mono-led text-3xl font-bold text-emerald-400 tracking-widest shadow-inner min-h-[56px] flex items-center justify-end">
+      <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl py-3 px-3 text-center mb-2">
+        <div id="keypad-reward-badge" class="text-xs text-amber-300 font-bold mb-1">Recompensa: Abrir Puerta</div>
+        <div id="keypad-question" class="text-3xl font-extrabold text-yellow-300 tracking-wide">8 + 7 = ?</div>
+        <div id="keypad-hint-box" class="text-xs text-sky-300 font-semibold mt-1.5 hidden"></div>
+      </div>
+
+      <div class="bg-emerald-950 border-4 border-slate-950 rounded-xl py-2.5 px-4 mb-3 text-right font-mono-led text-3xl font-bold text-emerald-400 tracking-widest shadow-inner min-h-[54px] flex items-center justify-end">
         <span id="keypad-input-display">_</span>
       </div>
 
@@ -410,9 +483,6 @@
         <button class="num-btn arcade-btn btn-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="0">0</button>
         <button id="btn-keypad-submit" class="arcade-btn btn-green py-2.5 rounded-xl font-extrabold text-sm border border-emerald-300 cursor-pointer">VERIFICAR</button>
       </div>
-      <p class="text-center text-[11px] text-rose-300 mt-2.5 font-semibold">
-        ⚠️ ¡Cuidado! Cada error te quita 1 corazón ❤️
-      </p>
     </div>
   </div>
 
@@ -422,38 +492,20 @@
       <div class="text-5xl mb-2">🏆</div>
       <h2 class="text-3xl font-extrabold text-yellow-300 mb-1">¡MUNDO COMPLETADO!</h2>
       <p class="text-sm font-bold text-purple-300 mb-1">¡Felicidades, <span id="victory-avatar-name">Liam</span>!</p>
-      <p id="victory-world-name" class="text-sky-300 font-bold text-sm mb-3">Reino de los Bloques Verdes</p>
+      <p id="victory-world-name" class="text-sky-300 font-bold text-sm mb-3">El Bosque de los Números Perdidos</p>
       <div id="victory-stars" class="text-4xl tracking-widest mb-4">⭐⭐⭐</div>
 
       <div class="bg-slate-800/90 border-2 border-slate-700 rounded-2xl p-4 mb-5 space-y-2 text-left text-sm">
-        <div class="flex justify-between">
-          <span class="text-slate-300">⏱️ Tiempo:</span>
-          <span id="victory-time" class="font-mono-led font-bold text-sky-300">00:00</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-300">🧮 Problemas resueltos:</span>
-          <span id="victory-problems" class="font-bold text-emerald-400">21 / 21</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-300">👾 Monstruos derrotados:</span>
-          <span id="victory-monsters" class="font-bold text-rose-300">0</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-300">💾 Navegador:</span>
-          <span class="font-bold text-yellow-300">¡Avance Guardado!</span>
-        </div>
+        <div class="flex justify-between"><span class="text-slate-300">⏱️ Tiempo:</span><span id="victory-time" class="font-mono-led font-bold text-sky-300">00:00</span></div>
+        <div class="flex justify-between"><span class="text-slate-300">🪙 Monedas ganadas:</span><span id="victory-coins" class="font-bold text-amber-300">+0</span></div>
+        <div class="flex justify-between"><span class="text-slate-300">🧮 Problemas resueltos:</span><span id="victory-problems" class="font-bold text-emerald-400">21 / 21</span></div>
+        <div class="flex justify-between"><span class="text-slate-300">👾 Monstruos derrotados:</span><span id="victory-monsters" class="font-bold text-rose-300">0</span></div>
       </div>
 
       <div class="flex flex-col gap-2.5">
-        <button id="btn-next-world" class="arcade-btn btn-green py-3.5 rounded-2xl font-extrabold text-lg border border-emerald-300 cursor-pointer">
-          ➡️ Avanzar al Siguiente Mundo
-        </button>
-        <button id="btn-play-again" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-base border border-blue-300 cursor-pointer">
-          🔁 Repetir este Mundo
-        </button>
-        <button id="btn-victory-menu" class="arcade-btn btn-slate py-2.5 rounded-2xl font-bold text-sm border border-slate-500 cursor-pointer">
-          🏠 Menú Principal
-        </button>
+        <button id="btn-next-world" class="arcade-btn btn-green py-3.5 rounded-2xl font-extrabold text-lg border border-emerald-300 cursor-pointer">➡️ Avanzar al Siguiente Mundo</button>
+        <button id="btn-play-again" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-base border border-blue-300 cursor-pointer">🔁 Repetir este Mundo</button>
+        <button id="btn-victory-menu" class="arcade-btn btn-slate py-2.5 rounded-2xl font-bold text-sm border border-slate-500 cursor-pointer">🏠 Menú Principal</button>
       </div>
     </div>
   </div>

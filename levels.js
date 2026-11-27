@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { createMonsterMesh, TOOL_DEFS } from './character.js';
+import { createMonsterMesh, createCrystalMesh, createPortalMesh, TOOL_DEFS } from './character.js';
 
 /**
  * levels.js
- * Generador procedural de mundos de 10 secciones cerradas (anti-salto),
- * 5 puertas matemáticas principales, 16 pedestales de herramientas/vida (21 problemas totales),
- * cofres/barreras que exigen una herramienta específica y monstruos patrullando.
+ * Generador de mundos de 10 secciones cerradas (anti-salto) con:
+ *  - 5 puertas matemáticas principales
+ *  - Pedestales de herramientas/vida
+ *  - Estaciones de Minijuegos y Métodos Lógicos
+ *  - Habitaciones Secretas con llaves de colores
+ *  - Cristales de Conocimiento coleccionables
+ *  - Monstruos patrullando y Jefe Final con Portal Matemático
  */
 
 const textureCache = new Map();
@@ -69,7 +73,7 @@ export function createSignMesh(text, {
   bgColor = '#0f172a',
   borderColor = '#facc15',
   textColor = '#fef08a',
-  fontSize = 60
+  fontSize = 56
 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -91,9 +95,10 @@ export function createSignMesh(text, {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
 
-  const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-  return mesh;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+  );
 }
 
 function createBlock(scene, colliders, { x, y, z, w, h, d, color, emissive = null, emissiveIntensity = 0.25, transparent = false, opacity = 1 }) {
@@ -121,12 +126,9 @@ function createBlock(scene, colliders, { x, y, z, w, h, d, color, emissive = nul
 
   const collider = {
     mesh,
-    minX: x - w / 2,
-    maxX: x + w / 2,
-    minY: y - h / 2,
-    maxY: y + h / 2,
-    minZ: z - d / 2,
-    maxZ: z + d / 2,
+    minX: x - w / 2, maxX: x + w / 2,
+    minY: y - h / 2, maxY: y + h / 2,
+    minZ: z - d / 2, maxZ: z + d / 2,
     active: true,
     w, h, d
   };
@@ -138,17 +140,16 @@ function createClouds(scene) {
   const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
   for (let i = 0; i < 10; i++) {
     const cloud = new THREE.Group();
-    const parts = [
+    [
       { x: 0, y: 0, z: 0, w: 6, h: 1.5, d: 3.5 },
       { x: -2.2, y: 0.5, z: 0.3, w: 3.2, h: 1.3, d: 2.5 },
       { x: 2.1, y: 0.4, z: -0.2, w: 3.5, h: 1.2, d: 2.6 }
-    ];
-    parts.forEach((p) => {
+    ].forEach((p) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), cloudMat);
       m.position.set(p.x, p.y, p.z);
       cloud.add(m);
     });
-    cloud.position.set((i % 2 === 0 ? -1 : 1) * (18 + (i % 3) * 5), 22 + (i % 3) * 3, -i * 22);
+    cloud.position.set((i % 2 === 0 ? -1 : 1) * (20 + (i % 3) * 5), 22 + (i % 3) * 3, -i * 22);
     scene.add(cloud);
   }
 }
@@ -182,9 +183,6 @@ function createCheckpoint(scene, checkpoints, { x, y, z, sectionNum }) {
   return cp;
 }
 
-/**
- * Crea un pedestal matemático: puede abrir una puerta o entregar una herramienta/vida.
- */
 function createMathPedestal(scene, interactables, { x, y, z, id, label, color = '#0ea5e9', puzzle, rewardType = 'door', rewardTool = null, onSolve }) {
   const group = new THREE.Group();
   group.position.set(x, y, z);
@@ -197,20 +195,13 @@ function createMathPedestal(scene, interactables, { x, y, z, id, label, color = 
   base.castShadow = true;
   group.add(base);
 
-  const screenMat = new THREE.MeshStandardMaterial({
-    color,
-    emissive: color,
-    emissiveIntensity: 0.65
-  });
+  const screenMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65 });
   const screen = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 0.65), screenMat);
   screen.position.y = 1.32;
   screen.rotation.x = 0.22;
   group.add(screen);
 
-  // Cartel flotante encima del pedestal
-  const sign = createSignMesh(puzzle.question, {
-    width: 3.0, height: 0.95, borderColor: color, fontSize: 52
-  });
+  const sign = createSignMesh(puzzle.question, { width: 3.0, height: 0.95, borderColor: color, fontSize: 50 });
   sign.position.set(0, 2.35, 0);
   group.add(sign);
 
@@ -218,11 +209,7 @@ function createMathPedestal(scene, interactables, { x, y, z, id, label, color = 
 
   const item = {
     kind: 'math_pedestal',
-    id,
-    label,
-    puzzle,
-    rewardType,
-    rewardTool,
+    id, label, puzzle, rewardType, rewardTool,
     position: new THREE.Vector3(x, y + 1.2, z),
     solved: false,
     onSolve,
@@ -236,91 +223,117 @@ function createMathPedestal(scene, interactables, { x, y, z, id, label, color = 
   return item;
 }
 
-/**
- * Crea un Cofre o Barrera Especial que SOLO puede abrirse equipando una herramienta específica.
- */
-function createToolLockedObject(scene, colliders, interactables, { x, y, z, requiredTool, isBarrier = false, onOpen }) {
-  const toolInfo = TOOL_DEFS[requiredTool];
+function createMinigameStation(scene, interactables, { x, y, z, minigameType, label, color = '#a855f7', onComplete }) {
   const group = new THREE.Group();
   group.position.set(x, y, z);
 
-  let collider = null;
+  const pillar = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 1.4, 1.1),
+    new THREE.MeshStandardMaterial({ map: createStudTexture(color, 1, 1), emissive: color, emissiveIntensity: 0.25 })
+  );
+  pillar.position.y = 0.7;
+  pillar.castShadow = true;
+  group.add(pillar);
 
-  if (isBarrier) {
-    // Barrera de cristal que bloquea el paso hasta romperse con el Pico
-    collider = createBlock(scene, colliders, {
-      x, y: y + 2.2, z, w: 4.2, h: 4.4, d: 0.9,
-      color: '#22d3ee', emissive: '#0891b2', emissiveIntensity: 0.5,
-      transparent: true, opacity: 0.82
-    });
-  } else {
-    // Cofre cerrado estilo bloques 3D
-    const chestBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 1.1, 1.1),
-      new THREE.MeshStandardMaterial({ map: createStudTexture('#b45309', 1, 1), roughness: 0.5 })
-    );
-    chestBody.position.y = 0.55;
-    chestBody.castShadow = true;
-    const lockPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.38, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.5 })
-    );
-    lockPlate.position.set(0, 0.65, 0.56);
-    group.add(chestBody, lockPlate);
-    scene.add(group);
-  }
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.6 })
+  );
+  orb.position.y = 1.85;
+  group.add(orb);
 
-  const sign = createSignMesh(`Requiere: ${toolInfo.icon} ${toolInfo.name}`, {
-    width: 3.8, height: 0.95, borderColor: '#f59e0b', fontSize: 40
-  });
-  sign.position.set(x, y + (isBarrier ? 5.1 : 2.1), z + (isBarrier ? 0.6 : 0));
-  scene.add(sign);
+  const sign = createSignMesh(label, { width: 3.5, height: 0.95, borderColor: color, fontSize: 40 });
+  sign.position.set(0, 2.8, 0);
+  group.add(sign);
+
+  scene.add(group);
 
   const item = {
-    kind: 'tool_locked',
-    requiredTool,
-    label: isBarrier ? `Romper Barrera (${toolInfo.name})` : `Abrir Cofre (${toolInfo.name})`,
+    kind: 'minigame',
+    minigameType,
+    label,
+    orb,
     position: new THREE.Vector3(x, y + 1.2, z),
     solved: false,
-    onOpen,
+    onComplete,
     markSolved() {
       this.solved = true;
-      if (collider) {
-        collider.active = false;
-        scene.remove(collider.mesh);
-      } else {
-        group.scale.y = 0.6;
-      }
-      scene.remove(sign);
+      orb.material.color.setHex(0x22c55e);
+      orb.material.emissive.setHex(0x16a34a);
     }
   };
   interactables.push(item);
   return item;
 }
 
-/**
- * Construye una pared cerrada con puerta central imposible de saltar por arriba o los lados.
- */
+function createSecretRoom(scene, colliders, interactables, collectibles, theme, { side = 'right', zCenter, floorY, requiredKey }) {
+  const dir = side === 'right' ? 1 : -1;
+  const roomX = dir * 13.5;
+
+  // Piso de la habitación secreta
+  createBlock(scene, colliders, { x: roomX, y: floorY - 1, z: zCenter, w: 12, h: 2, d: 10, color: '#4c1d95' });
+  // Muros de la habitación secreta
+  createBlock(scene, colliders, { x: roomX + dir * 6, y: floorY + 5, z: zCenter, w: 1.2, h: 12, d: 10, color: theme.wallColor });
+  createBlock(scene, colliders, { x: roomX, y: floorY + 5, z: zCenter - 5, w: 12, h: 12, d: 1.2, color: theme.wallColor });
+  createBlock(scene, colliders, { x: roomX, y: floorY + 5, z: zCenter + 5, w: 12, h: 12, d: 1.2, color: theme.wallColor });
+
+  // Puerta de llave de color en x = dir * 7.6
+  const doorColor = requiredKey === 'gold' ? '#facc15' : '#38bdf8';
+  const keyLabel = requiredKey === 'gold' ? 'Llave Dorada 🗝️' : 'Llave Azul 🗝️';
+  const secretDoor = createBlock(scene, colliders, {
+    x: dir * 7.6, y: floorY + 2.2, z: zCenter, w: 0.8, h: 4.4, d: 4.0,
+    color: doorColor, emissive: doorColor, emissiveIntensity: 0.35
+  });
+
+  const sign = createSignMesh(`Sala Secreta (${keyLabel})`, {
+    width: 3.4, height: 0.9, borderColor: doorColor, fontSize: 36
+  });
+  sign.position.set(dir * 6.8, floorY + 5.0, zCenter);
+  sign.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
+  scene.add(sign);
+
+  interactables.push({
+    kind: 'key_door',
+    requiredKey,
+    label: `Abrir Sala Secreta (${keyLabel})`,
+    position: new THREE.Vector3(dir * 6.2, floorY + 1.2, zCenter),
+    solved: false,
+    doorCollider: secretDoor,
+    targetY: floorY + 7.2,
+    markSolved() { this.solved = true; }
+  });
+
+  // Cristal de Conocimiento + Monedas dentro de la sala secreta
+  const crystalType = requiredKey === 'gold' ? 'sub' : 'add';
+  const cMesh = createCrystalMesh(requiredKey === 'gold' ? 0xfacc15 : 0x38bdf8);
+  cMesh.position.set(roomX, floorY + 1.2, zCenter);
+  scene.add(cMesh);
+  collectibles.push({
+    kind: 'crystal',
+    crystalType,
+    coins: 25,
+    mesh: cMesh,
+    position: cMesh.position,
+    collected: false
+  });
+}
+
 function createSealedDoorWall(scene, colliders, theme, { z, floorY, doorPuzzle, doorTitle, animatedDoors, interactables }) {
-  // Pilares laterales altos (hasta Y = floorY + 13) y dintel superior gigante
   createBlock(scene, colliders, { x: -4.6, y: floorY + 6.5, z, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
   createBlock(scene, colliders, { x: 4.6, y: floorY + 6.5, z, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
   createBlock(scene, colliders, { x: 0, y: floorY + 8.7, z, w: 4.4, h: 8.6, d: 1.4, color: theme.wallColor });
 
-  // Puerta bloqueante
   const door = createBlock(scene, colliders, {
     x: 0, y: floorY + 2.2, z, w: 4.4, h: 4.4, d: 0.7,
     color: theme.doorColor, emissive: theme.doorColor, emissiveIntensity: 0.35
   });
 
-  // Cartel sobre la puerta
   const sign = createSignMesh(doorPuzzle.question, {
-    width: 4.4, height: 1.35, borderColor: theme.accentColor, fontSize: 60
+    width: 4.4, height: 1.35, borderColor: theme.accentColor, fontSize: 58
   });
   sign.position.set(0, floorY + 5.4, z + 0.85);
   scene.add(sign);
 
-  // Pedestal de la puerta
   createMathPedestal(scene, interactables, {
     x: 2.9, y: floorY, z: z + 2.0,
     id: `door_${z}`,
@@ -336,41 +349,38 @@ function createSealedDoorWall(scene, colliders, theme, { z, floorY, doorPuzzle, 
   return door;
 }
 
-/**
- * Construye un mundo completo de 10 secciones conectadas para una temática dada.
- */
 export function buildThemedWorld(scene, theme, puzzles) {
   const colliders = [];
   const interactables = [];
   const checkpoints = [];
   const animatedDoors = [];
   const monsters = [];
+  const collectibles = [];
+  const portals = [];
 
   createClouds(scene);
 
-  // Cada sección mide 18 unidades de largo en -Z (Secciones 1 a 10 -> Z de +8 a -172)
   const SECTION_LEN = 18;
   const CORRIDOR_W = 14;
   const WALL_H = 14;
 
-  // Catálogo de recompensas para los 16 pedestales de herramientas/mejoras
   const toolRewards = [
-    { tool: 'sword',   type: 'tool', label: 'Obtener Espada Láser' },      // S1 - 1
-    { tool: null,      type: 'heal', label: 'Poción de Corazón (+1 ❤️)' },  // S1 - 2
-    { tool: 'pistol',  type: 'tool', label: 'Obtener Pistola Energía' },   // S2 - 3
-    { tool: 'pickaxe', type: 'tool', label: 'Obtener Pico Diamante' },     // S3 - 4
-    { tool: null,      type: 'heal', label: 'Poción de Corazón (+1 ❤️)' },  // S3 - 5
-    { tool: 'spear',   type: 'tool', label: 'Obtener Lanzador Lanzas' },   // S4 - 6
-    { tool: null,      type: 'heal', label: 'Escudo de Vida (+1 ❤️)' },     // S4 - 7
-    { tool: 'key',     type: 'tool', label: 'Obtener Llave Maestra' },     // S5 - 8
-    { tool: null,      type: 'heal', label: 'Poción de Corazón (+1 ❤️)' },  // S5 - 9
-    { tool: null,      type: 'heal', label: 'Carga de Energía (+1 ❤️)' },   // S6 - 10
-    { tool: 'pistol',  type: 'tool', label: 'Mejora Pistola (+1 ❤️)' },    // S6 - 11
-    { tool: 'pickaxe', type: 'tool', label: 'Pico Reforzado (+1 ❤️)' },    // S7 - 12
-    { tool: null,      type: 'heal', label: 'Poción de Corazón (+1 ❤️)' },  // S7 - 13
-    { tool: 'spear',   type: 'tool', label: 'Lanza Dorada (+1 ❤️)' },      // S8 - 14
-    { tool: null,      type: 'heal', label: 'Poción de Corazón (+1 ❤️)' },  // S8 - 15
-    { tool: 'key',     type: 'tool', label: 'Llave Real (+1 ❤️)' }         // S9 - 16
+    { tool: 'sword',   type: 'tool', label: 'Obtener Espada Láser' },
+    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'pistol',  type: 'tool', label: 'Obtener Pistola de Suma' },
+    { tool: 'pickaxe', type: 'tool', label: 'Obtener Pico de Cristal' },
+    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'spear',   type: 'tool', label: 'Obtener Lanzador Múltiple' },
+    { tool: null,      type: 'heal', label: 'Escudo Extra (+1 🛡️)' },
+    { tool: 'freezer', type: 'tool', label: 'Obtener Congelador' },
+    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: null,      type: 'heal', label: 'Carga Energía (+1 ❤️)' },
+    { tool: 'pistol',  type: 'tool', label: 'Mejora Pistola (+15 🪙)' },
+    { tool: 'pickaxe', type: 'tool', label: 'Pico Reforzado (+15 🪙)' },
+    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'spear',   type: 'tool', label: 'Lanza Dorada (+15 🪙)' },
+    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: null,      type: 'heal', label: 'Tesoro Monedas (+20 🪙)' }
   ];
 
   let toolIdx = 0;
@@ -380,17 +390,14 @@ export function buildThemedWorld(scene, theme, puzzles) {
     const zStart = 8 - (sec - 1) * SECTION_LEN;
     const zEnd = zStart - SECTION_LEN;
     const zMid = (zStart + zEnd) / 2;
-    const floorY = (sec - 1) * 0.4; // Ligera subida progresiva por sección
+    const floorY = (sec - 1) * 0.4;
 
-    // Piso de la sección (con salto Obby sobre peligro en secciones pares 2 y 8)
     if (sec === 2 || sec === 8) {
-      // Plataforma entrada y salida + 2 bloques flotantes Obby
       createBlock(scene, colliders, { x: 0, y: floorY - 1, z: zStart - 3, w: CORRIDOR_W, h: 2, d: 6, color: theme.floorColor });
       createBlock(scene, colliders, { x: -2.0, y: floorY - 0.3, z: zMid + 1.8, w: 3.8, h: 1, d: 3.8, color: theme.accentColor });
       createBlock(scene, colliders, { x: 2.0, y: floorY - 0.1, z: zMid - 2.6, w: 3.8, h: 1, d: 3.8, color: theme.accentColor });
       createBlock(scene, colliders, { x: 0, y: floorY - 1, z: zEnd + 3.5, w: CORRIDOR_W, h: 2, d: 7, color: theme.floorColor });
 
-      // Zona visual de peligro/lava debajo
       const hazard = new THREE.Mesh(
         new THREE.PlaneGeometry(CORRIDOR_W, 10),
         new THREE.MeshStandardMaterial({
@@ -408,28 +415,32 @@ export function buildThemedWorld(scene, theme, puzzles) {
       });
     }
 
-    // Muros laterales ALTOS (anti-salto: imposible salir por los lados)
-    createBlock(scene, colliders, {
-      x: -CORRIDOR_W / 2 - 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor
-    });
-    createBlock(scene, colliders, {
-      x: CORRIDOR_W / 2 + 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor
-    });
+    // Muros laterales (con abertura para Salas Secretas en Secciones 3 y 7)
+    if (sec === 3) {
+      createBlock(scene, colliders, { x: -CORRIDOR_W / 2 - 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor });
+      createBlock(scene, colliders, { x: CORRIDOR_W / 2 + 0.6, y: floorY + WALL_H / 2 - 1, z: zMid + 5.5, w: 1.2, h: WALL_H, d: 7, color: theme.wallColor });
+      createBlock(scene, colliders, { x: CORRIDOR_W / 2 + 0.6, y: floorY + WALL_H / 2 - 1, z: zMid - 5.5, w: 1.2, h: WALL_H, d: 7, color: theme.wallColor });
+      createSecretRoom(scene, colliders, interactables, collectibles, theme, { side: 'right', zCenter: zMid, floorY, requiredKey: 'blue' });
+    } else if (sec === 7) {
+      createBlock(scene, colliders, { x: CORRIDOR_W / 2 + 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor });
+      createBlock(scene, colliders, { x: -CORRIDOR_W / 2 - 0.6, y: floorY + WALL_H / 2 - 1, z: zMid + 5.5, w: 1.2, h: WALL_H, d: 7, color: theme.wallColor });
+      createBlock(scene, colliders, { x: -CORRIDOR_W / 2 - 0.6, y: floorY + WALL_H / 2 - 1, z: zMid - 5.5, w: 1.2, h: WALL_H, d: 7, color: theme.wallColor });
+      createSecretRoom(scene, colliders, interactables, collectibles, theme, { side: 'left', zCenter: zMid, floorY, requiredKey: 'gold' });
+    } else {
+      createBlock(scene, colliders, { x: -CORRIDOR_W / 2 - 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor });
+      createBlock(scene, colliders, { x: CORRIDOR_W / 2 + 0.6, y: floorY + WALL_H / 2 - 1, z: zMid, w: 1.2, h: WALL_H, d: SECTION_LEN, color: theme.wallColor });
+    }
 
-    // Checkpoint al inicio de cada sección (desde la 2 en adelante)
     if (sec >= 2) {
       createCheckpoint(scene, checkpoints, { x: 0, y: floorY, z: zStart - 1.8, sectionNum: sec });
     }
 
-    // Cartel indicador de Sección
-    const secSign = createSignMesh(`SECCIÓN ${sec}/10`, {
-      width: 3.4, height: 0.9, borderColor: theme.accentColor, fontSize: 48
-    });
+    const secSign = createSignMesh(`SECCIÓN ${sec}/10`, { width: 3.4, height: 0.9, borderColor: theme.accentColor, fontSize: 48 });
     secSign.position.set(-4.5, floorY + 3.2, zStart - 2.2);
     secSign.rotation.y = 0.4;
     scene.add(secSign);
 
-    // Colocar pedestales de herramientas/vida en las secciones 1 a 9 (16 en total)
+    // Pedestales de herramientas/vida
     const pedestalsInSec = sec === 2 || sec === 9 ? 1 : sec === 10 ? 0 : 2;
     for (let p = 0; p < pedestalsInSec && toolIdx < 16; p++) {
       const rw = toolRewards[toolIdx];
@@ -437,7 +448,7 @@ export function buildThemedWorld(scene, theme, puzzles) {
       toolIdx++;
 
       const px = p === 0 ? -4.2 : 4.2;
-      const pPosZ = (sec === 2 || sec === 8) ? zEnd + 5.0 : zMid + (p === 0 ? 2.5 : -1.5);
+      const pPosZ = (sec === 2 || sec === 8) ? zEnd + 5.0 : zMid + (p === 0 ? 2.8 : -2.2);
 
       createMathPedestal(scene, interactables, {
         x: px, y: floorY, z: pPosZ,
@@ -451,8 +462,53 @@ export function buildThemedWorld(scene, theme, puzzles) {
       });
     }
 
-    // Puertas cerradas en secciones pares (2, 4, 6, 8, 10) -> 5 puertas principales
-    if (sec % 2 === 0 && doorIdx < 5) {
+    // Estaciones de Minijuegos y Métodos Lógicos
+    if (sec === 1) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid - 1.0,
+        minigameType: 'training',
+        label: '🎯 Sala Entrenamiento',
+        color: '#f59e0b'
+      });
+    } else if (sec === 3) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 2.5,
+        minigameType: 'sequence',
+        label: '🌉 Puente Numérico',
+        color: '#0ea5e9'
+      });
+    } else if (sec === 5) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 1.5,
+        minigameType: 'deduction',
+        label: '🕵️ Cofres Lógicos',
+        color: '#a855f7'
+      });
+    } else if (sec === 6) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 2.0,
+        minigameType: 'balance',
+        label: '⚖️ Balanza Matemática',
+        color: '#eab308'
+      });
+    } else if (sec === 7) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 2.5,
+        minigameType: 'memory',
+        label: '🧠 Memoria Matemática',
+        color: '#10b981'
+      });
+    } else if (sec === 9) {
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 2.0,
+        minigameType: 'potions',
+        label: '⚗️ Lab. de Pociones',
+        color: '#f43f5e'
+      });
+    }
+
+    // Puertas cerradas principales (2, 4, 6, 8)
+    if (sec % 2 === 0 && sec < 10 && doorIdx < 4) {
       const doorPuzzle = puzzles.doors[doorIdx];
       doorIdx++;
       createSealedDoorWall(scene, colliders, theme, {
@@ -465,44 +521,55 @@ export function buildThemedWorld(scene, theme, puzzles) {
       });
     }
 
-    // Barreras / Cofres que requieren herramienta específica en secciones 3, 5, 7, 9
-    if (sec === 3 || sec === 7) {
-      // Barrera de cristal que bloquea el pasillo: solo se rompe con el Pico Diamante
-      createBlock(scene, colliders, { x: -4.6, y: floorY + 6.5, z: zEnd + 0.8, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
-      createBlock(scene, colliders, { x: 4.6, y: floorY + 6.5, z: zEnd + 0.8, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
-      createBlock(scene, colliders, { x: 0, y: floorY + 8.7, z: zEnd + 0.8, w: 4.4, h: 8.6, d: 1.4, color: theme.wallColor });
+    // Barrera de Cristal en Sección 4 y 7 que requiere Pico de Cristal
+    if (sec === 4) {
+      const barCol = createBlock(scene, colliders, {
+        x: 0, y: floorY + 2.2, z: zMid + 3.0, w: 4.4, h: 4.4, d: 0.8,
+        color: '#22d3ee', emissive: '#0891b2', emissiveIntensity: 0.45, transparent: true, opacity: 0.8
+      });
+      createBlock(scene, colliders, { x: -4.6, y: floorY + 6.5, z: zMid + 3.0, w: 4.8, h: 13, d: 1.2, color: theme.wallColor });
+      createBlock(scene, colliders, { x: 4.6, y: floorY + 6.5, z: zMid + 3.0, w: 4.8, h: 13, d: 1.2, color: theme.wallColor });
+      createBlock(scene, colliders, { x: 0, y: floorY + 8.7, z: zMid + 3.0, w: 4.4, h: 8.6, d: 1.2, color: theme.wallColor });
 
-      createToolLockedObject(scene, colliders, interactables, {
-        x: 0, y: floorY, z: zEnd + 0.8,
+      interactables.push({
+        kind: 'tool_locked',
         requiredTool: 'pickaxe',
-        isBarrier: true,
-        onOpen: () => {}
+        label: `Romper Barrera (${TOOL_DEFS.pickaxe.name})`,
+        position: new THREE.Vector3(0, floorY + 1.2, zMid + 3.0),
+        solved: false,
+        onOpen: () => {
+          barCol.active = false;
+          scene.remove(barCol.mesh);
+        },
+        markSolved() { this.solved = true; }
       });
-    } else if (sec === 5 || sec === 9) {
-      // Compuerta sellada que solo se abre abriendo el Cofre con la Llave Maestra
+    }
+
+    // Sección 10: Arena del Jefe Final + Portal Matemático
+    if (sec === 10) {
+      const bossDoor = createBlock(scene, colliders, {
+        x: 0, y: floorY + 2.2, z: zEnd + 0.8, w: 4.4, h: 4.4, d: 0.7,
+        color: '#ef4444', emissive: '#b91c1c', emissiveIntensity: 0.4
+      });
       createBlock(scene, colliders, { x: -4.6, y: floorY + 6.5, z: zEnd + 0.8, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
       createBlock(scene, colliders, { x: 4.6, y: floorY + 6.5, z: zEnd + 0.8, w: 4.8, h: 13, d: 1.4, color: theme.wallColor });
       createBlock(scene, colliders, { x: 0, y: floorY + 8.7, z: zEnd + 0.8, w: 4.4, h: 8.6, d: 1.4, color: theme.wallColor });
 
-      const chestGate = createBlock(scene, colliders, {
-        x: 0, y: floorY + 2.2, z: zEnd + 0.8, w: 4.4, h: 4.4, d: 0.7,
-        color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.35
-      });
-
-      createToolLockedObject(scene, colliders, interactables, {
-        x: 0, y: floorY, z: zEnd + 3.4,
-        requiredTool: 'key',
-        isBarrier: false,
-        onOpen: () => {
-          animatedDoors.push({ collider: chestGate, targetY: floorY + 7.2, speed: 6.0 });
+      createMinigameStation(scene, interactables, {
+        x: 0, y: floorY, z: zMid + 1.0,
+        minigameType: 'boss',
+        label: `${theme.bossIcon} Enfrentar a ${theme.bossName}`,
+        color: '#ef4444',
+        onComplete: () => {
+          animatedDoors.push({ collider: bossDoor, targetY: floorY + 7.2, speed: 5.5 });
         }
       });
     }
 
-    // Monstruos móviles patrullando en secciones 3, 4, 5, 6, 7, 9
+    // Monstruos patrullando
     if ([3, 4, 5, 6, 7, 9].includes(sec)) {
       const mMesh = createMonsterMesh(theme.monsterColor);
-      const mz = zMid - 1.0;
+      const mz = zMid - 2.0;
       mMesh.position.set(0, floorY, mz);
       scene.add(mMesh);
 
@@ -511,37 +578,27 @@ export function buildThemedWorld(scene, theme, puzzles) {
         baseX: 0,
         z: mz,
         y: floorY,
-        range: 4.5,
-        speed: 2.2 + sec * 0.22,
+        range: 4.2,
+        speed: 2.1 + sec * 0.2,
         dir: sec % 2 === 0 ? 1 : -1,
         hp: 2,
         alive: true,
+        frozenTimer: 0,
         flashTimer: 0
       });
     }
   }
 
-  // Plataforma de Victoria detrás de la Puerta de la Sección 10
+  // Plataforma Final + Portal Matemático de Victoria
   const finalFloorY = 9 * 0.4;
   const finalZ = 8 - 10 * SECTION_LEN - 4;
-  createBlock(scene, colliders, {
-    x: 0, y: finalFloorY - 1, z: finalZ, w: CORRIDOR_W, h: 2, d: 10, color: theme.accentColor
-  });
-  // Muro trasero para cerrar el mundo
-  createBlock(scene, colliders, {
-    x: 0, y: finalFloorY + 6, z: finalZ - 5, w: CORRIDOR_W + 2, h: 14, d: 1.5, color: theme.wallColor
-  });
+  createBlock(scene, colliders, { x: 0, y: finalFloorY - 1, z: finalZ, w: CORRIDOR_W, h: 2, d: 10, color: theme.accentColor });
+  createBlock(scene, colliders, { x: 0, y: finalFloorY + 6, z: finalZ - 5, w: CORRIDOR_W + 2, h: 14, d: 1.5, color: theme.wallColor });
 
-  const victoryPad = new THREE.Mesh(
-    new THREE.BoxGeometry(5.5, 0.35, 4.5),
-    new THREE.MeshStandardMaterial({
-      map: createStudTexture('#10b981', 2, 2),
-      emissive: 0xfacc15,
-      emissiveIntensity: 0.55
-    })
-  );
-  victoryPad.position.set(0, finalFloorY + 0.18, finalZ - 1.5);
-  scene.add(victoryPad);
+  const portal = createPortalMesh(0xa855f7);
+  portal.position.set(0, finalFloorY + 2.0, finalZ - 1.5);
+  scene.add(portal);
+  portals.push(portal);
 
   return {
     colliders,
@@ -549,10 +606,12 @@ export function buildThemedWorld(scene, theme, puzzles) {
     checkpoints,
     animatedDoors,
     monsters,
+    collectibles,
+    portals,
     victoryZone: {
-      minX: -3.0, maxX: 3.0,
+      minX: -2.6, maxX: 2.6,
       minY: finalFloorY - 0.5, maxY: finalFloorY + 4.5,
-      minZ: finalZ - 4.0, maxZ: finalZ + 1.0
+      minZ: finalZ - 3.6, maxZ: finalZ + 0.6
     },
     initialSpawn: new THREE.Vector3(0, 1.8, 5.5)
   };

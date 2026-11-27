@@ -1,24 +1,24 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { sound } from './audio.js';
-import { db, DEFAULT_CHARACTER } from './storageDB.js';
+import { db, DEFAULT_CHARACTER, DEFAULT_SETTINGS } from './storageDB.js';
 import { WORLD_THEMES, getThemeById } from './themes20.js';
-import { generateWorldPuzzles } from './mathEngine.js';
+import { generateWorldPuzzles, adaptiveState } from './mathEngine.js';
 import { buildThemedWorld } from './levels.js';
+import { launchMinigame } from './minigames.js';
 import {
   HERO_PRESETS,
   TOOL_DEFS,
   createBlockyCharacter,
-  createFirstPersonArms
+  createFirstPersonArms,
+  createRobotCompanion
 } from './character.js';
 
 /**
  * game.js
- * Motor 3D de LIAM ONE:
- *  - Selector dual: 1ra Persona (Bracitos 3D) vs 3ra Persona (Cámara Orbital)
- *  - Taller de Héroe 3D en vivo con nombre de avatar editable
- *  - 20 Mundos temáticos de 10 secciones cerradas y 21 retos matemáticos
- *  - Combate con herramientas, vida por corazones y guardado en el navegador
+ * Motor 3D de LIAM ONE con Mini-Mapa configurable, Monedas, Llaves de colores,
+ * Cristales de Conocimiento, Compañero Robot Bit-Bot, Tienda, Minijuegos,
+ * Dificultad Adaptativa (6-17 años), Vidas + Escudos y Guardado en Navegador.
  */
 
 const PLAYER_RADIUS = 0.42;
@@ -29,15 +29,13 @@ const INTERACT_DISTANCE = 3.8;
 const TOTAL_PROBLEMS_PER_WORLD = 21;
 const MAX_STAT_POINTS = 8;
 
-const TOOL_ORDER = ['sword', 'pistol', 'spear', 'pickaxe', 'key'];
+const TOOL_ORDER = ['sword', 'pistol', 'spear', 'freezer', 'pickaxe'];
 
-// ============================================================================
-// ESTADO GLOBAL
-// ============================================================================
 let gameState = 'MENU';
 let currentWorldId = 1;
 let currentTheme = WORLD_THEMES[0];
 let characterConfig = structuredClone(DEFAULT_CHARACTER);
+let settingsConfig = structuredClone(DEFAULT_SETTINGS);
 
 let scene, camera, renderer, controls;
 let world = null;
@@ -45,6 +43,7 @@ let puzzles = null;
 
 let playerChar = null;
 let fpArms = null;
+let robotMesh = null;
 
 let studioScene, studioCamera, studioRenderer, studioChar;
 let studioOpen = false;
@@ -60,6 +59,11 @@ let jumpSpeed = 11.8;
 let weaponDamageBonus = 0;
 
 let hearts = 5;
+let shields = 1;
+let runCoinsEarned = 0;
+let sessionCoins = 25;
+const keysInventory = { blue: 0, gold: 0 };
+
 let invulnTimer = 0;
 let attackTimer = 0;
 let attackCooldown = 0;
@@ -74,15 +78,15 @@ let problemsSolved = 0;
 let monstersDefeated = 0;
 let elapsedSeconds = 0;
 let fallsCount = 0;
+let hintsUsed = 0;
 
 let activeKeypadConfig = null;
 let activeInteractable = null;
 let keypadInput = '';
+let keypadAttempts = 0;
 let confettiParticles = [];
 
-// ============================================================================
-// ELEMENTOS DEL DOM
-// ============================================================================
+// DOM
 const container = document.getElementById('game-container');
 const hud = document.getElementById('hud');
 const damageFlash = document.getElementById('damage-flash');
@@ -90,9 +94,18 @@ const hudAvatarName = document.getElementById('hud-avatar-name');
 const hudWorldIcon = document.getElementById('hud-world-icon');
 const hudWorldName = document.getElementById('hud-world-name');
 const hudSection = document.getElementById('hud-section');
+const hudCoins = document.getElementById('hud-coins');
+const hudKeys = document.getElementById('hud-keys');
 const hudProblems = document.getElementById('hud-problems');
 const hudTimer = document.getElementById('hud-timer');
 const hudHearts = document.getElementById('hud-hearts');
+const hudShields = document.getElementById('hud-shields');
+const minimapWrapper = document.getElementById('minimap-wrapper');
+const minimapCanvas = document.getElementById('minimap-canvas');
+const minimapCtx = minimapCanvas.getContext('2d');
+const robotBubble = document.getElementById('robot-bubble');
+const robotText = document.getElementById('robot-text');
+
 const crosshair = document.getElementById('crosshair');
 const interactPrompt = document.getElementById('interact-prompt');
 const interactText = document.getElementById('interact-text');
@@ -103,6 +116,10 @@ const inputAvatarName = document.getElementById('input-avatar-name');
 const studioAvatarName = document.getElementById('studio-avatar-name');
 
 const startScreen = document.getElementById('start-screen');
+const settingsModal = document.getElementById('settings-modal');
+const shopModal = document.getElementById('shop-modal');
+const minigameModal = document.getElementById('minigame-modal');
+const minigameContainer = document.getElementById('minigame-container');
 const studioModal = document.getElementById('character-studio-modal');
 const worldMapModal = document.getElementById('world-map-modal');
 const pauseScreen = document.getElementById('pause-screen');
@@ -112,10 +129,11 @@ const keypadBox = document.getElementById('keypad-box');
 const keypadTitle = document.getElementById('keypad-title');
 const keypadRewardBadge = document.getElementById('keypad-reward-badge');
 const keypadQuestion = document.getElementById('keypad-question');
+const keypadHintBox = document.getElementById('keypad-hint-box');
 const keypadInputDisplay = document.getElementById('keypad-input-display');
 
 // ============================================================================
-// INICIALIZACIÓN THREE.JS
+// THREE.JS
 // ============================================================================
 function createSkyGradientTexture(topHex, bottomHex) {
   const canvas = document.createElement('canvas');
@@ -178,6 +196,214 @@ function applyThemeAtmosphere(theme) {
 }
 
 // ============================================================================
+// MINI-MAPA (PARTE SUPERIOR DERECHA)
+// ============================================================================
+function drawMinimap() {
+  if (!settingsConfig.showMinimap || !world) return;
+
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  minimapCtx.clearRect(0, 0, w, h);
+
+  // Fondo del radar
+  minimapCtx.fillStyle = '#0f172a';
+  minimapCtx.fillRect(0, 0, w, h);
+
+  // Centro del minimapa = jugador; escala: 1 unidad = 2.6 px
+  const scale = 2.6;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  const toMapX = (wx) => cx + (wx - playerPos.x) * scale;
+  const toMapY = (wz) => cy + (wz - playerPos.z) * scale;
+
+  // Corredor principal (referencia visual)
+  minimapCtx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+  const corrLeft = toMapX(-7);
+  const corrRight = toMapX(7);
+  minimapCtx.fillRect(corrLeft, 0, corrRight - corrLeft, h);
+
+  // Interactuables (Puertas, Minijuegos, Pedestales)
+  for (const item of world.interactables) {
+    const mx = toMapX(item.position.x);
+    const my = toMapY(item.position.z);
+    if (mx < -10 || mx > w + 10 || my < -10 || my > h + 10) continue;
+
+    if (item.kind === 'minigame') {
+      minimapCtx.fillStyle = item.solved ? '#22c55e' : '#facc15';
+      minimapCtx.beginPath();
+      minimapCtx.arc(mx, my, 4.2, 0, Math.PI * 2);
+      minimapCtx.fill();
+    } else if (item.kind === 'key_door' || item.kind === 'tool_locked') {
+      minimapCtx.fillStyle = item.solved ? '#22c55e' : '#a855f7';
+      minimapCtx.fillRect(mx - 3, my - 3, 6, 6);
+    } else {
+      minimapCtx.fillStyle = item.solved ? '#22c55e' : '#38bdf8';
+      minimapCtx.fillRect(mx - 2.5, my - 2.5, 5, 5);
+    }
+  }
+
+  // Cristales
+  for (const c of world.collectibles) {
+    if (c.collected) continue;
+    const mx = toMapX(c.position.x);
+    const my = toMapY(c.position.z);
+    minimapCtx.fillStyle = '#22d3ee';
+    minimapCtx.beginPath();
+    minimapCtx.arc(mx, my, 3.5, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Monstruos
+  for (const m of world.monsters) {
+    if (!m.alive) continue;
+    const mx = toMapX(m.mesh.position.x);
+    const my = toMapY(m.mesh.position.z);
+    minimapCtx.fillStyle = m.frozenTimer > 0 ? '#7dd3fc' : '#ef4444';
+    minimapCtx.beginPath();
+    minimapCtx.arc(mx, my, 3.5, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Compañero Robot
+  if (robotMesh) {
+    minimapCtx.fillStyle = '#38bdf8';
+    minimapCtx.beginPath();
+    minimapCtx.arc(toMapX(robotMesh.position.x), toMapY(robotMesh.position.z), 3, 0, Math.PI * 2);
+    minimapCtx.fill();
+  }
+
+  // Jugador en el centro con flecha de dirección
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const angle = Math.atan2(dir.x, dir.z);
+
+  minimapCtx.save();
+  minimapCtx.translate(cx, cy);
+  minimapCtx.rotate(-angle + Math.PI);
+  minimapCtx.fillStyle = '#ffffff';
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(0, -6);
+  minimapCtx.lineTo(4.5, 5);
+  minimapCtx.lineTo(-4.5, 5);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
+function applyMinimapVisibility() {
+  minimapWrapper.style.display = settingsConfig.showMinimap ? 'block' : 'none';
+}
+
+// ============================================================================
+// COMPAÑERO ROBOT BIT-BOT
+// ============================================================================
+function robotSay(msg) {
+  robotText.textContent = msg;
+  robotBubble.classList.remove('opacity-0');
+  robotBubble.classList.add('opacity-100');
+  clearTimeout(robotSay._t);
+  robotSay._t = setTimeout(() => {
+    robotBubble.classList.remove('opacity-100');
+    robotBubble.classList.add('opacity-0');
+  }, 4200);
+}
+
+// ============================================================================
+// CONFIGURACIONES Y TIENDA MATEMÁTICA
+// ============================================================================
+function renderSettingsModal() {
+  const btnMini = document.getElementById('toggle-minimap');
+  btnMini.textContent = settingsConfig.showMinimap ? 'ACTIVADO' : 'OCULTO';
+  btnMini.className = `arcade-btn ${settingsConfig.showMinimap ? 'btn-green' : 'btn-red'} px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer`;
+
+  const btnAdap = document.getElementById('toggle-adaptive');
+  btnAdap.textContent = settingsConfig.adaptiveDifficulty ? 'ACTIVADA' : 'FIJA';
+  btnAdap.className = `arcade-btn ${settingsConfig.adaptiveDifficulty ? 'btn-green' : 'btn-slate'} px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer`;
+
+  const btnSnd = document.getElementById('toggle-sound');
+  btnSnd.textContent = sound.muted ? 'SILENCIO' : 'ACTIVADO';
+  btnSnd.className = `arcade-btn ${sound.muted ? 'btn-red' : 'btn-green'} px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer`;
+
+  document.querySelectorAll('.age-btn').forEach((b) => {
+    const active = b.dataset.age === settingsConfig.ageGroup;
+    b.className = `age-btn py-2 rounded-xl border-2 font-bold cursor-pointer ${
+      active ? 'border-sky-400 bg-sky-500/25 text-sky-200' : 'border-slate-700 bg-slate-900 text-slate-300'
+    }`;
+  });
+}
+
+function openSettings() {
+  sound.beep();
+  renderSettingsModal();
+  settingsModal.classList.remove('hidden');
+  settingsModal.classList.add('flex');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function renderShopModal() {
+  document.getElementById('shop-coins').textContent = `${sessionCoins} 🪙`;
+  const list = document.getElementById('shop-items');
+  list.innerHTML = '';
+
+  const items = [
+    { id: 'pistol',  title: '🔫 Pistola de Suma',      desc: 'Dispara rayos de energía',      price: 20, type: 'weapon' },
+    { id: 'spear',   title: '🔱 Lanzador Múltiple',    desc: 'Lanzas rápidas de alto daño',   price: 30, type: 'weapon' },
+    { id: 'freezer', title: '❄️ Congelador Numérico',  desc: 'Congela enemigos por 5 seg.',   price: 35, type: 'weapon' },
+    { id: 'shield',  title: '🛡️ +1 Escudo Matemático', desc: 'Absorbe errores o golpes',      price: 10, type: 'shield' },
+    { id: 'heart',   title: '❤️ +1 Corazón de Vida',   desc: 'Recupera energía vital',        price: 10, type: 'heart' },
+    { id: 'bluekey', title: '🗝️ Llave Azul',           desc: 'Abre la Sala Secreta Azul',     price: 25, type: 'key' }
+  ];
+
+  items.forEach((it) => {
+    const ownedWeapon = it.type === 'weapon' && unlockedTools.has(it.id);
+    const canAfford = sessionCoins >= it.price && !ownedWeapon;
+
+    const card = document.createElement('div');
+    card.className = 'bg-slate-800/90 border border-slate-700 rounded-2xl p-3 flex flex-col justify-between';
+    card.innerHTML = `
+      <div>
+        <div class="font-extrabold text-sm text-white">${it.title}</div>
+        <div class="text-xs text-slate-300 mb-2">${it.desc}</div>
+      </div>
+      <button ${!canAfford ? 'disabled' : ''} class="arcade-btn ${ownedWeapon ? 'btn-slate' : canAfford ? 'btn-amber' : 'btn-slate opacity-50'} py-1.5 rounded-xl font-bold text-xs cursor-pointer">
+        ${ownedWeapon ? '✅ Ya la tienes' : `Comprar · ${it.price} 🪙`}
+      </button>
+    `;
+
+    const btn = card.querySelector('button');
+    if (canAfford) {
+      btn.addEventListener('click', () => {
+        sessionCoins -= it.price;
+        sound.chestOpen();
+        if (it.type === 'weapon') {
+          unlockedTools.add(it.id);
+          equipTool(it.id);
+        } else if (it.type === 'shield') {
+          shields++;
+        } else if (it.type === 'heart') {
+          healPlayer(1);
+        } else if (it.type === 'key') {
+          keysInventory.blue++;
+        }
+        updateHUD();
+        renderShopModal();
+      });
+    }
+    list.appendChild(card);
+  });
+}
+
+function openShop() {
+  if (gameState !== 'PLAYING') return;
+  gameState = 'PAUSED';
+  if (document.pointerLockElement) document.exitPointerLock();
+  renderShopModal();
+  shopModal.classList.remove('hidden');
+  shopModal.classList.add('flex');
+}
+
+// ============================================================================
 // TALLER DE HÉROE 3D
 // ============================================================================
 function initStudioPreview() {
@@ -190,8 +416,7 @@ function initStudioPreview() {
   studioRenderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   studioRenderer.setSize(320, 256);
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 1.1);
-  studioScene.add(hemi);
+  studioScene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
   const dir = new THREE.DirectionalLight(0xffffff, 1.2);
   dir.position.set(2, 4, 3);
   studioScene.add(dir);
@@ -249,13 +474,7 @@ function renderStudioControls() {
     pantsColor: ['#1e3a8a', '#0f172a', '#22c55e', '#78350f', '#64748b', '#dc2626'],
     hairColor: ['#451a03', '#facc15', '#0f172a', '#ef4444', '#94a3b8', '#064e3b']
   };
-
-  const mapContainer = {
-    skinColor: 'colors-skin',
-    shirtColor: 'colors-shirt',
-    pantsColor: 'colors-pants',
-    hairColor: 'colors-hair'
-  };
+  const mapContainer = { skinColor: 'colors-skin', shirtColor: 'colors-shirt', pantsColor: 'colors-pants', hairColor: 'colors-hair' };
 
   Object.entries(palettes).forEach(([key, colors]) => {
     const el = document.getElementById(mapContainer[key]);
@@ -274,50 +493,23 @@ function renderStudioControls() {
     });
   });
 
-  const hats = [
-    { id: 'none', label: '❌' },
-    { id: 'crown', label: '👑' },
-    { id: 'helmet', label: '🪖' },
-    { id: 'ninja', label: '🥷' },
-    { id: 'pirate', label: '🏴‍☠️' }
-  ];
   const hatsEl = document.getElementById('studio-hats');
   hatsEl.innerHTML = '';
-  hats.forEach((h) => {
+  [{ id: 'none', label: '❌' }, { id: 'crown', label: '👑' }, { id: 'helmet', label: '🪖' }, { id: 'ninja', label: '🥷' }, { id: 'pirate', label: '🏴‍☠️' }].forEach((h) => {
     const b = document.createElement('button');
-    b.className = `px-2.5 py-1.5 rounded-xl border-2 text-base cursor-pointer ${
-      characterConfig.hat === h.id ? 'border-yellow-400 bg-yellow-400/20' : 'border-slate-700 bg-slate-900'
-    }`;
+    b.className = `px-2.5 py-1.5 rounded-xl border-2 text-base cursor-pointer ${characterConfig.hat === h.id ? 'border-yellow-400 bg-yellow-400/20' : 'border-slate-700 bg-slate-900'}`;
     b.textContent = h.label;
-    b.addEventListener('click', () => {
-      sound.beep();
-      characterConfig.hat = h.id;
-      refreshStudioCharacter();
-      renderStudioControls();
-    });
+    b.addEventListener('click', () => { sound.beep(); characterConfig.hat = h.id; refreshStudioCharacter(); renderStudioControls(); });
     hatsEl.appendChild(b);
   });
 
-  const backs = [
-    { id: 'none', label: '❌' },
-    { id: 'cape', label: '🦸' },
-    { id: 'jetpack', label: '🚀' },
-    { id: 'wings', label: '🪽' }
-  ];
   const backsEl = document.getElementById('studio-backs');
   backsEl.innerHTML = '';
-  backs.forEach((bk) => {
+  [{ id: 'none', label: '❌' }, { id: 'cape', label: '🦸' }, { id: 'jetpack', label: '🚀' }, { id: 'wings', label: '🪽' }].forEach((bk) => {
     const b = document.createElement('button');
-    b.className = `px-2.5 py-1.5 rounded-xl border-2 text-base cursor-pointer ${
-      characterConfig.back === bk.id ? 'border-sky-400 bg-sky-400/20' : 'border-slate-700 bg-slate-900'
-    }`;
+    b.className = `px-2.5 py-1.5 rounded-xl border-2 text-base cursor-pointer ${characterConfig.back === bk.id ? 'border-sky-400 bg-sky-400/20' : 'border-slate-700 bg-slate-900'}`;
     b.textContent = bk.label;
-    b.addEventListener('click', () => {
-      sound.beep();
-      characterConfig.back = bk.id;
-      refreshStudioCharacter();
-      renderStudioControls();
-    });
+    b.addEventListener('click', () => { sound.beep(); characterConfig.back = bk.id; refreshStudioCharacter(); renderStudioControls(); });
     backsEl.appendChild(b);
   });
 
@@ -326,15 +518,14 @@ function renderStudioControls() {
   const pointsLeft = MAX_STAT_POINTS - used;
   document.getElementById('studio-points-left').textContent = String(pointsLeft);
 
-  const statDefs = [
-    { key: 'vitality', label: '❤️ Vitalidad (Vida)' },
+  const statsEl = document.getElementById('studio-stats');
+  statsEl.innerHTML = '';
+  [
+    { key: 'vitality', label: '❤️ Vitalidad' },
     { key: 'agility',  label: '⚡ Velocidad' },
     { key: 'jump',     label: '🦘 Salto' },
     { key: 'power',    label: '⚔️ Fuerza' }
-  ];
-  const statsEl = document.getElementById('studio-stats');
-  statsEl.innerHTML = '';
-  statDefs.forEach((st) => {
+  ].forEach((st) => {
     const val = stats[st.key];
     const row = document.createElement('div');
     row.className = 'bg-slate-900/90 border border-slate-700 rounded-xl p-2 flex items-center justify-between';
@@ -346,26 +537,14 @@ function renderStudioControls() {
         <button class="stat-inc w-6 h-6 rounded-lg bg-slate-700 hover:bg-emerald-600 font-bold cursor-pointer">+</button>
       </div>
     `;
-    row.querySelector('.stat-dec').addEventListener('click', () => {
-      if (stats[st.key] > 1) {
-        stats[st.key]--;
-        sound.beep();
-        renderStudioControls();
-      }
-    });
-    row.querySelector('.stat-inc').addEventListener('click', () => {
-      if (pointsLeft > 0 && stats[st.key] < 4) {
-        stats[st.key]++;
-        sound.beep();
-        renderStudioControls();
-      }
-    });
+    row.querySelector('.stat-dec').addEventListener('click', () => { if (stats[st.key] > 1) { stats[st.key]--; sound.beep(); renderStudioControls(); } });
+    row.querySelector('.stat-inc').addEventListener('click', () => { if (pointsLeft > 0 && stats[st.key] < 4) { stats[st.key]++; sound.beep(); renderStudioControls(); } });
     statsEl.appendChild(row);
   });
 }
 
 // ============================================================================
-// MENÚ PRINCIPAL Y MAPA DE 20 MUNDOS
+// MENÚ PRINCIPAL Y MAPA DE PROGRESIÓN
 // ============================================================================
 function syncAvatarName(newName) {
   const clean = newName.slice(0, 18);
@@ -379,7 +558,6 @@ function refreshMenuUI() {
   const data = db.getData();
   currentWorldId = Math.min(data.currentWorld || 1, data.unlockedWorld || 1);
   currentTheme = getThemeById(currentWorldId);
-
   inputAvatarName.value = characterConfig.avatarName || 'Liam';
 
   const btnFP = document.getElementById('btn-view-fp');
@@ -394,30 +572,41 @@ function refreshMenuUI() {
 
   const st = characterConfig.stats;
   const styleLabel = characterConfig.bodyStyle === 'clasico' ? 'Clásico' : 'Cúbico';
-  const hatIcons = { none: 'Sin sombrero', crown: '👑', helmet: '🪖', ninja: '🥷', pirate: '🏴‍☠️' };
   document.getElementById('menu-hero-badge').textContent = characterConfig.bodyStyle === 'clasico' ? '🧱' : '🟦';
   document.getElementById('menu-hero-summary').textContent =
-    `Estilo ${styleLabel} · ${hatIcons[characterConfig.hat] || ''} · ❤️${4 + st.vitality} ⚡${st.agility} 🦘${st.jump} ⚔️${st.power}`;
+    `Estilo ${styleLabel} · ❤️${4 + st.vitality} ⚡${st.agility} 🦘${st.jump} ⚔️${st.power}`;
 
-  document.getElementById('db-badge').textContent = `💾 Guardado en Navegador: Mundo ${data.unlockedWorld}/20`;
+  document.getElementById('db-badge').textContent = `💾 Mundo ${data.unlockedWorld}/20`;
   document.getElementById('menu-world-icon').textContent = currentTheme.icon;
   document.getElementById('menu-world-grade').textContent = `Mundo ${currentTheme.id} · ${currentTheme.grade}`;
   document.getElementById('menu-world-name').textContent = currentTheme.name;
-  document.getElementById('menu-world-math').textContent = `${currentTheme.mathFocus} · 10 Secciones · 21 Retos`;
+  document.getElementById('menu-world-math').textContent = currentTheme.story;
   document.getElementById('play-world-num').textContent = String(currentTheme.id);
 
   const totalStars = Object.values(data.worldStats || {}).reduce((sum, s) => sum + (s.stars || 0), 0);
+  const crys = data.crystals || { add: 0, sub: 0, mult: 0, div: 0 };
+  const totalCrystals = (crys.add || 0) + (crys.sub || 0) + (crys.mult || 0) + (crys.div || 0);
+
+  document.getElementById('stat-coins').textContent = String(data.coins || 0);
   document.getElementById('stat-stars').textContent = String(totalStars);
+  document.getElementById('stat-crystals').textContent = String(totalCrystals);
   document.getElementById('stat-solved').textContent = String(data.totalProblemsSolved || 0);
-  document.getElementById('stat-monsters').textContent = String(data.totalMonstersDefeated || 0);
 
   applyThemeAtmosphere(currentTheme);
 }
 
 function renderWorldMap() {
+  const data = db.getData();
+  const crys = data.crystals || { add: 0, sub: 0, mult: 0, div: 0 };
+  document.getElementById('progression-crystals').innerHTML = `
+    <div class="text-emerald-300">💎 Suma: ${crys.add}</div>
+    <div class="text-sky-300">💎 Resta: ${crys.sub}</div>
+    <div class="text-amber-300">💎 Multip.: ${crys.mult}</div>
+    <div class="text-purple-300">💎 División: ${crys.div}</div>
+  `;
+
   const grid = document.getElementById('world-map-grid');
   grid.innerHTML = '';
-  const data = db.getData();
   const unlockedMax = data.unlockedWorld || 1;
 
   WORLD_THEMES.forEach((t) => {
@@ -439,10 +628,11 @@ function renderWorldMap() {
     card.innerHTML = `
       <div class="flex items-center justify-between mb-1">
         <span class="text-2xl">${t.icon}</span>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-900 text-sky-300">${t.grade}</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-sky-300">${t.grade}</span>
       </div>
       <div class="font-extrabold text-sm text-white leading-snug mb-1">${t.id}. ${t.name}</div>
-      <div class="text-[11px] text-slate-300 mb-2">${t.mathFocus}</div>
+      <div class="text-[11px] text-slate-300 mb-1">${t.mathFocus}</div>
+      <div class="text-[10px] text-rose-300 mb-2">Jefe: ${t.bossIcon} ${t.bossName}</div>
       <div class="flex items-center justify-between text-xs font-bold">
         <span>${starsStr}</span>
         ${stats?.bestTime ? `<span class="text-emerald-300 font-mono-led">${formatTime(stats.bestTime)}</span>` : ''}
@@ -486,12 +676,11 @@ function rebuildMenuPreview() {
 
 function startWorld(worldId) {
   sound.init();
-  if (!characterConfig.avatarName || !characterConfig.avatarName.trim()) {
-    characterConfig.avatarName = 'Liam';
-  }
+  const data = db.getData();
   currentWorldId = worldId;
   currentTheme = getThemeById(worldId);
-  db.save({ currentWorld: worldId, character: characterConfig });
+  adaptiveState.setAgeGroup(settingsConfig.ageGroup);
+  db.save({ currentWorld: worldId, character: characterConfig, settings: settingsConfig });
 
   const st = characterConfig.stats;
   maxHearts = 4 + st.vitality;
@@ -511,15 +700,28 @@ function startWorld(worldId) {
   fpArms = createFirstPersonArms(characterConfig);
   camera.add(fpArms.mesh);
 
+  robotMesh = createRobotCompanion();
+  robotMesh.position.set(1.5, 2.5, 5.5);
+  scene.add(robotMesh);
+
   currentSpawn.copy(world.initialSpawn);
   playerPos.copy(world.initialSpawn);
   playerVel.set(0, 0, 0);
   onGround = false;
 
   hearts = maxHearts;
+  shields = 1;
+  sessionCoins = data.coins || 25;
+  runCoinsEarned = 0;
+  keysInventory.blue = 0;
+  keysInventory.gold = 0;
+
   invulnTimer = 0;
   unlockedTools.clear();
-  equippedTool = null;
+  (data.purchasedWeapons || ['sword']).forEach((w) => unlockedTools.add(w));
+  equippedTool = 'sword';
+  playerChar.setTool(equippedTool);
+  fpArms.setTool(equippedTool);
   renderHotbar();
 
   currentSection = 1;
@@ -527,7 +729,9 @@ function startWorld(worldId) {
   monstersDefeated = 0;
   elapsedSeconds = 0;
   fallsCount = 0;
+  hintsUsed = 0;
   updateHUD();
+  applyMinimapVisibility();
   updateCameraVisibility();
 
   camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
@@ -542,27 +746,27 @@ function startWorld(worldId) {
 
   gameState = 'PLAYING';
   controls.lock();
+  robotSay(currentTheme.story);
 }
 
 // ============================================================================
-// CÁMARA 1RA PERSONA VS 3RA PERSONA
+// CÁMARA, HOTBAR, VIDA Y COMBATE
 // ============================================================================
 function updateCameraVisibility() {
   const btnCam = document.getElementById('btn-camera');
   if (characterConfig.viewMode === 'first_person') {
     if (playerChar) playerChar.mesh.visible = false;
     if (fpArms) fpArms.mesh.visible = true;
-    btnCam.textContent = '🖐️ 1ra Persona [V]';
+    btnCam.textContent = '🖐️ 1ra [V]';
   } else {
     if (playerChar) playerChar.mesh.visible = true;
     if (fpArms) fpArms.mesh.visible = false;
-    btnCam.textContent = '🏃 3ra Persona [V]';
+    btnCam.textContent = '🏃 3ra [V]';
   }
 }
 
 function toggleCameraMode() {
-  characterConfig.viewMode =
-    characterConfig.viewMode === 'first_person' ? 'third_person' : 'first_person';
+  characterConfig.viewMode = characterConfig.viewMode === 'first_person' ? 'third_person' : 'first_person';
   db.save({ character: characterConfig });
   sound.beep();
   updateCameraVisibility();
@@ -602,17 +806,25 @@ function renderHotbar() {
   });
 }
 
-// ============================================================================
-// VIDA, COMBATE Y KEYPAD
-// ============================================================================
 function updateHeartsUI() {
   const full = '❤️'.repeat(Math.max(0, hearts));
   const empty = '🖤'.repeat(Math.max(0, maxHearts - hearts));
   hudHearts.textContent = full + empty;
+  hudShields.textContent = `🛡️${shields}`;
 }
 
 function damagePlayer(amount = 1, reason = '¡Cuidado!') {
   if (invulnTimer > 0 && reason === 'monster') return;
+
+  if (shields > 0) {
+    shields--;
+    updateHeartsUI();
+    sound.beep();
+    if (reason === 'monster') invulnTimer = 1.2;
+    showToast(`🛡️ ¡Tu escudo te protegió! (${reason})`, 'bg-sky-600/95 border-sky-300');
+    return;
+  }
+
   hearts = Math.max(0, hearts - amount);
   updateHeartsUI();
   sound.hurt();
@@ -628,10 +840,11 @@ function damagePlayer(amount = 1, reason = '¡Cuidado!') {
 
   if (hearts <= 0) {
     hearts = maxHearts;
+    shields = 1;
     updateHeartsUI();
     fallsCount++;
     respawnAtCheckpoint();
-    showToast('💔 ¡Sin corazones! Reapareces en el Checkpoint', 'bg-rose-600/95 border-rose-300');
+    showToast('💔 ¡Reapareces en el Checkpoint con vida completa!', 'bg-rose-600/95 border-rose-300');
   } else {
     showToast(`${reason} (-1 ❤️)`, 'bg-rose-600/95 border-rose-300');
   }
@@ -670,14 +883,15 @@ function performAttack() {
         hitMonster(m, 1 + weaponDamageBonus);
       }
     }
-  } else if (equippedTool === 'pistol' || equippedTool === 'spear') {
-    if (equippedTool === 'pistol') sound.laserShoot();
-    else sound.spearThrow();
+  } else if (equippedTool === 'pistol' || equippedTool === 'spear' || equippedTool === 'freezer') {
+    if (equippedTool === 'spear') sound.spearThrow();
+    else sound.laserShoot();
 
     const isSpear = equippedTool === 'spear';
+    const isFreeze = equippedTool === 'freezer';
     const projMesh = new THREE.Mesh(
-      isSpear ? new THREE.BoxGeometry(0.12, 0.12, 0.9) : new THREE.BoxGeometry(0.18, 0.18, 0.35),
-      new THREE.MeshBasicMaterial({ color: isSpear ? 0xf43f5e : 0x22d3ee })
+      isSpear ? new THREE.BoxGeometry(0.12, 0.12, 0.9) : new THREE.BoxGeometry(0.2, 0.2, 0.38),
+      new THREE.MeshBasicMaterial({ color: isFreeze ? 0xbae6fd : isSpear ? 0xf43f5e : 0x22d3ee })
     );
     const spawnOrigin = playerPos.clone().add(new THREE.Vector3(0, 1.35, 0)).addScaledVector(dir, 0.7);
     projMesh.position.copy(spawnOrigin);
@@ -688,12 +902,19 @@ function performAttack() {
       mesh: projMesh,
       vel: dir.clone().multiplyScalar(isSpear ? 24 : 30),
       life: 1.6,
+      freeze: isFreeze,
       damage: (isSpear ? 2 : 1) + weaponDamageBonus
     });
   }
 }
 
-function hitMonster(m, dmg) {
+function hitMonster(m, dmg, freeze = false) {
+  if (freeze) {
+    m.frozenTimer = 5.0;
+    sound.beep();
+    showToast('❄️ ¡Enemigo congelado por 5s!', 'bg-sky-600/95 border-sky-300');
+    return;
+  }
   m.hp -= dmg;
   m.flashTimer = 0.2;
   sound.monsterHit();
@@ -701,10 +922,16 @@ function hitMonster(m, dmg) {
     m.alive = false;
     scene.remove(m.mesh);
     monstersDefeated++;
-    showToast('👾 ¡Monstruo derrotado!', 'bg-amber-600/95 border-amber-300');
+    sessionCoins += 10;
+    runCoinsEarned += 10;
+    updateHUD();
+    showToast('👾 ¡Monstruo derrotado! (+10 🪙)', 'bg-amber-600/95 border-amber-300');
   }
 }
 
+// ============================================================================
+// KEYPAD, MINIJUEGOS Y POINTER LOCK
+// ============================================================================
 function setupPointerLockEvents() {
   document.addEventListener('pointerlockchange', () => {
     const isLocked = document.pointerLockElement === renderer.domElement;
@@ -736,15 +963,18 @@ function openKeypad(item) {
   activeInteractable = item;
   activeKeypadConfig = item;
   keypadInput = '';
+  keypadAttempts = 0;
   gameState = 'KEYPAD';
 
   keypadTitle.textContent = `🔐 ${item.label.toUpperCase()}`;
   keypadRewardBadge.textContent = item.rewardTool
-    ? `Recompensa: ${TOOL_DEFS[item.rewardTool].icon} ${TOOL_DEFS[item.rewardTool].name}`
+    ? `Recompensa: ${TOOL_DEFS[item.rewardTool].icon} ${TOOL_DEFS[item.rewardTool].name} + 10 🪙`
     : item.rewardType === 'heal'
-      ? 'Recompensa: +1 Corazón ❤️'
-      : 'Recompensa: Abrir Puerta';
+      ? 'Recompensa: +1 ❤️ / +10 🪙'
+      : 'Recompensa: Abrir Puerta + 15 🪙';
   keypadQuestion.textContent = item.puzzle.question;
+  keypadHintBox.classList.add('hidden');
+  keypadHintBox.textContent = '';
   keypadInputDisplay.textContent = '_';
   keypadBox.classList.remove('border-emerald-400', 'border-red-500', 'animate-shake');
   keypadBox.classList.add('border-slate-600');
@@ -777,34 +1007,86 @@ function submitKeypadAnswer() {
   const userVal = parseInt(keypadInput, 10);
   if (userVal === activeKeypadConfig.puzzle.answer) {
     sound.success();
+    if (settingsConfig.adaptiveDifficulty) adaptiveState.recordAnswer(true);
     problemsSolved++;
+    const bonusCoins = activeInteractable.rewardType === 'door' ? 15 : 10;
+    sessionCoins += bonusCoins;
+    runCoinsEarned += bonusCoins;
     activeInteractable.markSolved();
 
     if (activeInteractable.rewardType === 'door') {
       sound.doorOpen();
       activeInteractable.onSolve();
-      showToast('🚪 ¡Puerta desbloqueada!');
+      showToast(`🚪 ¡Puerta desbloqueada! (+${bonusCoins} 🪙)`);
     } else if (activeInteractable.rewardType === 'tool' && activeInteractable.rewardTool) {
       const tid = activeInteractable.rewardTool;
       unlockedTools.add(tid);
       equipTool(tid);
       healPlayer(1);
-      showToast(`🛠️ ¡Obtuviste: ${TOOL_DEFS[tid].icon} ${TOOL_DEFS[tid].name}!`);
+      showToast(`🛠️ ¡${TOOL_DEFS[tid].icon} ${TOOL_DEFS[tid].name} + ${bonusCoins} 🪙!`);
     } else {
       healPlayer(1);
-      showToast('❤️ ¡+1 Corazón recuperado!');
+      shields = Math.min(4, shields + 1);
+      showToast(`❤️🛡️ ¡Vida + Escudo + ${bonusCoins} 🪙!`);
     }
 
     updateHUD();
     closeKeypad({ relock: true });
   } else {
+    keypadAttempts++;
+    if (settingsConfig.adaptiveDifficulty) adaptiveState.recordAnswer(false);
     keypadInput = '';
     keypadInputDisplay.textContent = '_';
     keypadBox.classList.remove('animate-shake', 'border-slate-600');
     void keypadBox.offsetWidth;
     keypadBox.classList.add('animate-shake', 'border-red-500');
-    damagePlayer(1, '¡Clave incorrecta!');
+
+    // Después de 2 fallos, Bit-Bot da pista visual automática sin castigo excesivo
+    if (keypadAttempts >= 2 && activeKeypadConfig.puzzle.hint) {
+      keypadHintBox.textContent = `🤖 Bit-Bot: ${activeKeypadConfig.puzzle.hint}`;
+      keypadHintBox.classList.remove('hidden');
+    }
+    damagePlayer(1, '¡Intenta de nuevo!');
   }
+}
+
+function openMinigameStation(item) {
+  gameState = 'KEYPAD';
+  interactPrompt.classList.add('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  minigameModal.classList.remove('hidden');
+  minigameModal.classList.add('flex');
+
+  launchMinigame(item.minigameType, {
+    theme: currentTheme,
+    containerEl: minigameContainer,
+    robotSay,
+    sound,
+    onReward: (rw) => {
+      if (rw.coins) { sessionCoins += rw.coins; runCoinsEarned += rw.coins; }
+      if (rw.key) keysInventory[rw.key] = (keysInventory[rw.key] || 0) + 1;
+      if (rw.shield) shields += rw.shield;
+      if (rw.heal) healPlayer(rw.heal);
+      if (rw.crystal) {
+        const data = db.getData();
+        data.crystals[rw.crystal] = (data.crystals[rw.crystal] || 0) + 1;
+        db.save({ crystals: data.crystals });
+      }
+      if (rw.message) showToast(rw.message);
+      updateHUD();
+    },
+    onClose: (won) => {
+      minigameModal.classList.add('hidden');
+      minigameModal.classList.remove('flex');
+      if (won) {
+        item.markSolved();
+        if (item.onComplete) item.onComplete();
+      }
+      gameState = 'PLAYING';
+      controls.lock();
+    }
+  });
 }
 
 // ============================================================================
@@ -887,8 +1169,13 @@ function updatePhysics(dt) {
     playerChar.mesh.rotation.y = yaw;
     playerChar.animate(dt, isMoving && onGround, attackTimer);
   }
-  if (fpArms) {
-    fpArms.animate(dt, isMoving && onGround, attackTimer);
+  if (fpArms) fpArms.animate(dt, isMoving && onGround, attackTimer);
+
+  // Compañero Robot Bit-Bot flotando al lado del jugador
+  if (robotMesh) {
+    const targetRobot = new THREE.Vector3(playerPos.x + 1.35, playerPos.y + 1.85 + Math.sin(elapsedSeconds * 3) * 0.15, playerPos.z + 0.6);
+    robotMesh.position.lerp(targetRobot, 0.08);
+    robotMesh.rotation.y = yaw;
   }
 
   if (characterConfig.viewMode === 'first_person') {
@@ -896,8 +1183,7 @@ function updatePhysics(dt) {
   } else {
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
-    const camTarget = new THREE.Vector3(playerPos.x, playerPos.y + 2.35, playerPos.z)
-      .addScaledVector(camDir, -4.4);
+    const camTarget = new THREE.Vector3(playerPos.x, playerPos.y + 2.35, playerPos.z).addScaledVector(camDir, -4.4);
     camera.position.copy(camTarget);
   }
 
@@ -923,12 +1209,40 @@ function updateWorldLogic(dt) {
     }
   }
 
+  // Cristales y Portales girando
+  for (const c of world.collectibles) {
+    if (c.collected) continue;
+    c.mesh.rotation.y += dt * 2.2;
+    if (playerPos.distanceTo(c.position) < 1.8) {
+      c.collected = true;
+      scene.remove(c.mesh);
+      sound.chestOpen();
+      sessionCoins += c.coins;
+      runCoinsEarned += c.coins;
+      const data = db.getData();
+      data.crystals[c.crystalType] = (data.crystals[c.crystalType] || 0) + 1;
+      db.save({ crystals: data.crystals });
+      updateHUD();
+      showToast(`💎 ¡Cristal de Conocimiento + ${c.coins} 🪙!`);
+      robotSay('¡Encontraste un Cristal secreto! Tu poder matemático crece.');
+    }
+  }
+
+  for (const p of world.portals) {
+    p.rotation.z += dt * 1.4;
+  }
+
+  // Monstruos
   for (const m of world.monsters) {
     if (!m.alive) continue;
-    m.mesh.position.x += m.dir * m.speed * dt;
-    if (m.mesh.position.x > m.baseX + m.range) m.dir = -1;
-    if (m.mesh.position.x < m.baseX - m.range) m.dir = 1;
-    m.mesh.rotation.y = m.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    if (m.frozenTimer > 0) {
+      m.frozenTimer -= dt;
+    } else {
+      m.mesh.position.x += m.dir * m.speed * dt;
+      if (m.mesh.position.x > m.baseX + m.range) m.dir = -1;
+      if (m.mesh.position.x < m.baseX - m.range) m.dir = 1;
+      m.mesh.rotation.y = m.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    }
 
     if (m.flashTimer > 0) {
       m.flashTimer -= dt;
@@ -938,12 +1252,13 @@ function updateWorldLogic(dt) {
     }
 
     const dist = Math.hypot(playerPos.x - m.mesh.position.x, playerPos.z - m.mesh.position.z);
-    if (dist < 1.15 && Math.abs(playerPos.y - m.y) < 1.4) {
+    if (dist < 1.15 && Math.abs(playerPos.y - m.y) < 1.4 && m.frozenTimer <= 0) {
       playerVel.z = 5.5;
       damagePlayer(1, 'monster');
     }
   }
 
+  // Proyectiles
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     p.life -= dt;
@@ -954,18 +1269,18 @@ function updateWorldLogic(dt) {
       if (!m.alive) continue;
       const d = p.mesh.position.distanceTo(m.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)));
       if (d < 1.05) {
-        hitMonster(m, p.damage);
+        hitMonster(m, p.damage, p.freeze);
         hit = true;
         break;
       }
     }
-
     if (hit || p.life <= 0) {
       scene.remove(p.mesh);
       projectiles.splice(i, 1);
     }
   }
 
+  // Checkpoints
   for (const cp of world.checkpoints) {
     const dist = Math.hypot(playerPos.x - cp.position.x, playerPos.z - cp.position.z);
     if (dist < 2.2 && Math.abs(playerPos.y - cp.position.y) < 2.0) {
@@ -979,10 +1294,12 @@ function updateWorldLogic(dt) {
     }
   }
 
+  // Proximidad interactuable
   let nearest = null;
   let minDist = INTERACT_DISTANCE;
   for (const item of world.interactables) {
     if (item.solved) continue;
+    if (item.orb) item.orb.rotation.y += dt * 2.0;
     const d = playerPos.distanceTo(item.position);
     if (d < minDist) {
       minDist = d;
@@ -1003,6 +1320,7 @@ function updateWorldLogic(dt) {
     interactPrompt.classList.remove('flex');
   }
 
+  // Victoria
   const vz = world.victoryZone;
   if (
     playerPos.x >= vz.minX && playerPos.x <= vz.maxX &&
@@ -1029,6 +1347,22 @@ function tryInteract() {
 
   if (nearest.kind === 'math_pedestal') {
     openKeypad(nearest);
+  } else if (nearest.kind === 'minigame') {
+    openMinigameStation(nearest);
+  } else if (nearest.kind === 'key_door') {
+    if ((keysInventory[nearest.requiredKey] || 0) > 0) {
+      keysInventory[nearest.requiredKey]--;
+      sound.doorOpen();
+      nearest.markSolved();
+      world.animatedDoors.push({ collider: nearest.doorCollider, targetY: nearest.targetY, speed: 5.5 });
+      updateHUD();
+      showToast('🔓 ¡Sala Secreta abierta! Busca el Cristal');
+    } else {
+      sound.error();
+      const kName = nearest.requiredKey === 'gold' ? 'Llave Dorada (Sala Entrenamiento)' : 'Llave Azul (Puente Numérico o Tienda)';
+      robotSay(`Necesitas una ${kName} para abrir esta puerta.`);
+      showToast(`🔒 Requiere ${kName}`, 'bg-amber-600/95 border-amber-300');
+    }
   } else if (nearest.kind === 'tool_locked') {
     if (equippedTool === nearest.requiredTool) {
       sound.chestOpen();
@@ -1068,18 +1402,24 @@ async function triggerVictory() {
   interactPrompt.classList.add('hidden');
   hud.classList.add('hidden');
 
-  const starsCount = fallsCount <= 1 && problemsSolved >= 12 ? 3 : fallsCount <= 4 ? 2 : 1;
+  const starsCount = fallsCount <= 1 && hintsUsed <= 2 ? 3 : fallsCount <= 4 ? 2 : 1;
+  await db.save({
+    coins: sessionCoins,
+    purchasedWeapons: Array.from(unlockedTools)
+  });
   await db.recordWorldCompletion(currentWorldId, {
     stars: starsCount,
     timeSeconds: elapsedSeconds,
     problemsSolved,
-    monstersDefeated
+    monstersDefeated,
+    coinsEarned: 30
   });
 
   document.getElementById('victory-avatar-name').textContent = characterConfig.avatarName || 'Liam';
   document.getElementById('victory-world-name').textContent = `${currentTheme.icon} ${currentTheme.name}`;
   document.getElementById('victory-stars').textContent = '⭐'.repeat(starsCount);
   document.getElementById('victory-time').textContent = formatTime(elapsedSeconds);
+  document.getElementById('victory-coins').textContent = `+${runCoinsEarned + 30} 🪙`;
   document.getElementById('victory-problems').textContent = `${problemsSolved} / ${TOTAL_PROBLEMS_PER_WORLD}`;
   document.getElementById('victory-monsters').textContent = String(monstersDefeated);
 
@@ -1099,6 +1439,8 @@ function updateHUD() {
   hudWorldIcon.textContent = currentTheme.icon;
   hudWorldName.textContent = `Mundo ${currentTheme.id}: ${currentTheme.name}`;
   hudSection.textContent = `Sección ${currentSection}/10`;
+  hudCoins.textContent = String(sessionCoins);
+  hudKeys.textContent = `A:${keysInventory.blue} D:${keysInventory.gold}`;
   hudProblems.textContent = `${problemsSolved}/${TOTAL_PROBLEMS_PER_WORLD}`;
   hudTimer.textContent = formatTime(elapsedSeconds);
   updateHeartsUI();
@@ -1134,6 +1476,57 @@ function setupEventListeners() {
     refreshMenuUI();
   });
 
+  // Configuraciones
+  document.getElementById('btn-menu-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-hud-settings').addEventListener('click', () => { pauseGame(); openSettings(); });
+  document.getElementById('btn-pause-settings').addEventListener('click', openSettings);
+  document.getElementById('btn-close-settings').addEventListener('click', () => {
+    sound.beep();
+    db.save({ settings: settingsConfig });
+    settingsModal.classList.add('hidden');
+    settingsModal.classList.remove('flex');
+    applyMinimapVisibility();
+  });
+  document.getElementById('toggle-minimap').addEventListener('click', () => {
+    settingsConfig.showMinimap = !settingsConfig.showMinimap;
+    sound.beep();
+    applyMinimapVisibility();
+    renderSettingsModal();
+  });
+  document.getElementById('toggle-adaptive').addEventListener('click', () => {
+    settingsConfig.adaptiveDifficulty = !settingsConfig.adaptiveDifficulty;
+    sound.beep();
+    renderSettingsModal();
+  });
+  document.getElementById('toggle-sound').addEventListener('click', () => {
+    sound.toggleMute();
+    renderSettingsModal();
+  });
+  document.querySelectorAll('.age-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      settingsConfig.ageGroup = b.dataset.age;
+      adaptiveState.setAgeGroup(settingsConfig.ageGroup);
+      sound.beep();
+      renderSettingsModal();
+    });
+  });
+
+  // Tienda y Minijuegos
+  document.getElementById('btn-open-shop').addEventListener('click', openShop);
+  document.getElementById('btn-close-shop').addEventListener('click', () => {
+    shopModal.classList.add('hidden');
+    shopModal.classList.remove('flex');
+    resumeGame();
+  });
+  document.getElementById('btn-close-minigame').addEventListener('click', () => {
+    minigameModal.classList.add('hidden');
+    minigameModal.classList.remove('flex');
+    gameState = 'PAUSED';
+    pauseScreen.classList.remove('hidden');
+    pauseScreen.classList.add('flex');
+  });
+
+  // Taller de Héroe 3D
   document.getElementById('btn-open-studio').addEventListener('click', () => {
     sound.beep();
     studioOpen = true;
@@ -1143,7 +1536,6 @@ function setupEventListeners() {
     else refreshStudioCharacter();
     renderStudioControls();
   });
-
   document.getElementById('btn-close-studio').addEventListener('click', () => {
     sound.beep();
     studioOpen = false;
@@ -1152,7 +1544,6 @@ function setupEventListeners() {
     studioModal.classList.remove('flex');
     refreshMenuUI();
   });
-
   document.getElementById('studio-body-cubico').addEventListener('click', () => {
     sound.beep();
     characterConfig.bodyStyle = 'cubico';
@@ -1166,6 +1557,7 @@ function setupEventListeners() {
     renderStudioControls();
   });
 
+  // Mapa, Jugar, Pausa, Victoria
   document.getElementById('btn-play').addEventListener('click', () => startWorld(currentWorldId));
   document.getElementById('btn-open-map').addEventListener('click', () => {
     sound.beep();
@@ -1181,6 +1573,7 @@ function setupEventListeners() {
     await db.resetProgress();
     currentWorldId = 1;
     characterConfig = structuredClone(DEFAULT_CHARACTER);
+    settingsConfig = structuredClone(DEFAULT_SETTINGS);
     refreshMenuUI();
     renderWorldMap();
     rebuildMenuPreview();
@@ -1188,10 +1581,6 @@ function setupEventListeners() {
   });
 
   document.getElementById('btn-camera').addEventListener('click', toggleCameraMode);
-  document.getElementById('btn-sound').addEventListener('click', (e) => {
-    const muted = sound.toggleMute();
-    e.currentTarget.textContent = muted ? '🔇' : '🔊';
-  });
   document.getElementById('btn-pause').addEventListener('click', pauseGame);
   document.getElementById('btn-resume').addEventListener('click', resumeGame);
   document.getElementById('btn-respawn-pause').addEventListener('click', () => {
@@ -1207,9 +1596,7 @@ function setupEventListeners() {
     gameState = 'MENU';
   });
 
-  document.getElementById('btn-next-world').addEventListener('click', () => {
-    startWorld(Math.min(20, currentWorldId + 1));
-  });
+  document.getElementById('btn-next-world').addEventListener('click', () => startWorld(Math.min(20, currentWorldId + 1)));
   document.getElementById('btn-play-again').addEventListener('click', () => startWorld(currentWorldId));
   document.getElementById('btn-victory-menu').addEventListener('click', () => {
     victoryScreen.classList.add('hidden');
@@ -1219,6 +1606,14 @@ function setupEventListeners() {
     gameState = 'MENU';
   });
 
+  // Keypad y Pista del Robot
+  document.getElementById('btn-keypad-hint').addEventListener('click', () => {
+    if (!activeKeypadConfig?.puzzle?.hint) return;
+    hintsUsed++;
+    sound.beep();
+    keypadHintBox.textContent = `🤖 Bit-Bot: ${activeKeypadConfig.puzzle.hint}`;
+    keypadHintBox.classList.remove('hidden');
+  });
   document.querySelectorAll('.num-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (gameState !== 'KEYPAD' || keypadInput.length >= 4) return;
@@ -1279,6 +1674,7 @@ function setupEventListeners() {
       case 'KeyE': tryInteract(); break;
       case 'KeyF': performAttack(); break;
       case 'KeyV': toggleCameraMode(); break;
+      case 'KeyB': openShop(); break;
       case 'KeyR':
         respawnAtCheckpoint();
         showToast('🔄 Regresaste al Checkpoint', 'bg-sky-600/95 border-sky-300');
@@ -1326,6 +1722,7 @@ function animate(now) {
     hudTimer.textContent = formatTime(elapsedSeconds);
     updatePhysics(dt);
     updateWorldLogic(dt);
+    drawMinimap();
   } else if (gameState === 'VICTORY') {
     for (const p of confettiParticles) {
       p.position.y += p.userData.vy * dt;
@@ -1340,15 +1737,14 @@ function animate(now) {
   renderer.render(scene, camera);
 }
 
-// ============================================================================
-// ARRANQUE
-// ============================================================================
 async function bootstrap() {
   initThree();
   const saved = await db.init();
   characterConfig = saved.character || structuredClone(DEFAULT_CHARACTER);
+  settingsConfig = saved.settings || structuredClone(DEFAULT_SETTINGS);
   currentWorldId = saved.currentWorld || 1;
   currentTheme = getThemeById(currentWorldId);
+  adaptiveState.setAgeGroup(settingsConfig.ageGroup);
 
   refreshMenuUI();
   rebuildMenuPreview();
