@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MATH OBBY 3D: 20 Reinos Matemáticos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@700&display=swap');
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      user-select: none;
+      background-color: #0f172a;
+    }
+
+    .font-mono-led { font-family: 'JetBrains Mono', monospace; }
+
+    .roblox-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+    .roblox-btn:active { transform: translateY(3px); }
+
+    .roblox-green {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      box-shadow: 0 5px 0 #15803d, 0 8px 18px rgba(0,0,0,0.35);
+    }
+    .roblox-blue {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      box-shadow: 0 4px 0 #1d4ed8;
+    }
+    .roblox-purple {
+      background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+      box-shadow: 0 4px 0 #581c87;
+    }
+    .roblox-amber {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 4px 0 #b45309;
+    }
+    .roblox-red {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+      box-shadow: 0 4px 0 #b91c1c;
+    }
+    .roblox-slate {
+      background: linear-gradient(180deg, #475569 0%, #334155 100%);
+      box-shadow: 0 4px 0 #1e293b;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="text-white">
+  <!-- Canvas 3D Principal -->
+  <div id="game-container" class="fixed inset-0 w-full h-full"></div>
+
+  <!-- Flash rojo de daño -->
+  <div id="damage-flash" class="fixed inset-0 bg-red-600/45 pointer-events-none opacity-0 transition-opacity duration-150 z-20"></div>
+
+  <!-- HUD EN JUEGO -->
+  <div id="hud" class="fixed inset-0 pointer-events-none hidden z-20">
+    <div class="flex items-start justify-between px-4 py-3 md:px-6 gap-2 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-1.5 flex items-center gap-2 shadow-lg">
+          <span id="hud-world-icon" class="text-xl">🌿</span>
+          <div>
+            <div id="hud-world-name" class="font-bold text-sm leading-tight text-yellow-300">Mundo 1</div>
+            <div id="hud-section" class="text-xs text-slate-300 font-semibold">Sección 1/10</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-2 flex items-center gap-2 shadow-lg">
+          <span class="text-emerald-400">🧮</span>
+          <span id="hud-problems" class="font-bold text-sm md:text-base">0/21</span>
+        </div>
+
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-slate-700 rounded-xl px-3.5 py-2 flex items-center gap-2 shadow-lg">
+          <span class="text-sky-400">⏱️</span>
+          <span id="hud-timer" class="font-mono-led font-bold text-sm md:text-base">00:00</span>
+        </div>
+      </div>
+
+      <!-- Barra de Vida -->
+      <div class="bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/60 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-1.5">
+        <div id="hud-hearts" class="text-xl md:text-2xl tracking-wider">❤️❤️❤️❤️❤️</div>
+      </div>
+
+      <!-- Botones Derecha -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-camera" title="Cambiar Vista Minecraft / Roblox (V)" class="roblox-btn roblox-blue px-3 py-2 rounded-xl border border-blue-400 font-bold text-xs md:text-sm cursor-pointer">
+          ⛏️ Minecraft [V]
+        </button>
+        <button id="btn-sound" title="Silenciar/Activar" class="roblox-btn roblox-slate px-3 py-2 rounded-xl border border-slate-500 font-bold text-base cursor-pointer">
+          🔊
+        </button>
+        <button id="btn-pause" title="Pausa (ESC)" class="roblox-btn roblox-slate px-3.5 py-2 rounded-xl border border-slate-500 font-bold text-xs md:text-sm cursor-pointer">
+          ⏸️ Pausa
+        </button>
+      </div>
+    </div>
+
+    <div class="fixed inset-0 flex items-center justify-center pointer-events-none">
+      <div id="crosshair" class="w-3 h-3 rounded-full bg-white border-2 border-slate-900 shadow-md transition-all duration-100"></div>
+    </div>
+
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 bg-emerald-600/95 border-2 border-emerald-300 text-white font-bold px-6 py-2.5 rounded-2xl shadow-2xl opacity-0 transition-opacity duration-300 text-center text-sm md:text-base">
+      ¡Notificación!
+    </div>
+
+    <div id="interact-prompt" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-slate-900/95 border-2 border-yellow-400 text-yellow-300 font-bold px-5 py-2.5 rounded-2xl shadow-2xl hidden items-center gap-2 text-sm md:text-base">
+      <span>🔐</span>
+      <span id="interact-text">Presiona [E] para interactuar</span>
+    </div>
+
+    <!-- Hotbar Estilo Minecraft -->
+    <div class="fixed bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-slate-900/90 backdrop-blur-md border-2 border-slate-600 rounded-2xl p-2 shadow-2xl">
+      <div id="hotbar-slots" class="flex items-center gap-1.5"></div>
+    </div>
+
+    <div class="fixed bottom-3 left-3 bg-slate-900/65 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 hidden lg:block">
+      <span class="font-bold text-yellow-300">WASD</span> Mover ·
+      <span class="font-bold text-yellow-300">Espacio</span> Saltar ·
+      <span class="font-bold text-yellow-300">E</span> Usar ·
+      <span class="font-bold text-yellow-300">Clic/F</span> Atacar ·
+      <span class="font-bold text-yellow-300">1-5</span> Herramienta ·
+      <span class="font-bold text-yellow-300">V</span> Vista
+    </div>
+  </div>
+
+  <!-- PANTALLA DE INICIO -->
+  <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="max-w-2xl w-full bg-slate-900/95 border-4 border-slate-700 rounded-3xl p-5 md:p-7 shadow-2xl text-center animate-pop my-auto">
+      <div class="flex items-center justify-center gap-2 mb-2 flex-wrap">
+        <span class="bg-yellow-400 text-slate-950 font-extrabold text-xs px-3 py-1 rounded-full tracking-wider uppercase">
+          20 Reinos · 1° a 3° Primaria
+        </span>
+        <span id="db-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs px-3 py-1 rounded-full">
+          💾 Desbloqueado: Mundo 1/20
+        </span>
+      </div>
+
+      <h1 class="text-3xl md:text-5xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_0_#1e293b] mb-1">
+        MATH OBBY 3D
+      </h1>
+      <p class="text-sky-300 font-bold text-base md:text-lg mb-4">
+        Edición Dual: Bracitos Minecraft &amp; Vista Roblox
+      </p>
+
+      <!-- Selector de Versión / Vista (Minecraft vs Roblox) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4 text-left">
+        <button id="btn-view-mc" class="view-select-btn p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 flex items-center gap-3 cursor-pointer transition-all">
+          <span class="text-3xl">⛏️</span>
+          <div>
+            <div class="font-extrabold text-sm text-emerald-300">Versión Minecraft (1ra Persona)</div>
+            <div class="text-[11px] text-slate-300">Ve tus dos bracitos y tu herramienta en mano</div>
+          </div>
+        </button>
+        <button id="btn-view-rb" class="view-select-btn p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/80 hover:border-sky-400 flex items-center gap-3 cursor-pointer transition-all">
+          <span class="text-3xl">🧱</span>
+          <div>
+            <div class="font-extrabold text-sm text-sky-300">Versión Roblox (3ra Persona)</div>
+            <div class="text-[11px] text-slate-300">Cámara orbital viendo todo tu personaje 3D</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Tarjeta del Héroe + Botón Personalizar -->
+      <div class="bg-slate-800/80 border-2 border-purple-500/50 rounded-2xl p-3.5 mb-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+        <div class="flex items-center gap-3">
+          <div id="menu-hero-badge" class="text-3xl bg-slate-900 p-2.5 rounded-2xl border border-slate-700">🧑</div>
+          <div>
+            <div class="text-xs font-extrabold uppercase text-purple-300">Tu Héroe Personalizado</div>
+            <div id="menu-hero-summary" class="text-sm font-bold text-white">Estilo Minecraft · Capa · ❤️5 ⚡1 🦘1 ⚔️1</div>
+          </div>
+        </div>
+        <button id="btn-open-studio" class="roblox-btn roblox-purple px-4 py-2.5 rounded-xl font-bold text-sm border border-purple-300 shrink-0 cursor-pointer">
+          🎨 Personalizar Héroe
+        </button>
+      </div>
+
+      <!-- Tarjeta del Mundo Actual -->
+      <div class="bg-slate-800/90 border-2 border-sky-500/50 rounded-2xl p-4 mb-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+        <div class="flex items-center gap-3">
+          <div id="menu-world-icon" class="text-4xl bg-slate-900 p-3 rounded-2xl border border-slate-700">🌿</div>
+          <div>
+            <div id="menu-world-grade" class="text-xs font-extrabold uppercase text-sky-400">Mundo 1 · 1° Primaria</div>
+            <div id="menu-world-name" class="text-lg md:text-xl font-extrabold text-white">Reino de los Bloques Verdes</div>
+            <div id="menu-world-math" class="text-xs md:text-sm text-emerald-300 font-semibold">Sumas básicas (1 - 15) · 10 Secciones · 21 Retos</div>
+          </div>
+        </div>
+        <button id="btn-open-map" class="roblox-btn roblox-amber px-4 py-2.5 rounded-xl font-bold text-sm border border-amber-300 shrink-0 cursor-pointer">
+          🗺️ Mapa (20 Mundos)
+        </button>
+      </div>
+
+      <button id="btn-play" class="roblox-btn roblox-green w-full py-4 rounded-2xl font-extrabold text-xl md:text-2xl tracking-wide text-white border-2 border-emerald-300 cursor-pointer">
+        ▶ ¡JUGAR MUNDO <span id="play-world-num">1</span>!
+      </button>
+
+      <div class="grid grid-cols-3 gap-2 mt-4 text-xs bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+        <div>⭐ Estrellas: <span id="stat-stars" class="font-bold text-yellow-300">0</span></div>
+        <div>🧮 Resueltos: <span id="stat-solved" class="font-bold text-emerald-300">0</span></div>
+        <div>👾 Monstruos: <span id="stat-monsters" class="font-bold text-rose-300">0</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TALLER DE PERSONALIZACIÓN DE HÉROE 3D -->
+  <div id="character-studio-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="max-w-4xl w-full max-h-[92vh] bg-slate-900 border-4 border-purple-500/70 rounded-3xl p-5 md:p-6 flex flex-col shadow-2xl animate-pop overflow-hidden">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-2xl md:text-3xl font-extrabold text-purple-300">🎨 Taller de Héroe 3D</h2>
+          <p class="text-xs text-slate-300">Personaliza tu cuerpo, colores, accesorios y atributos de aventura.</p>
+        </div>
+        <button id="btn-close-studio" class="roblox-btn roblox-green px-5 py-2 rounded-xl font-bold text-sm border border-emerald-300 cursor-pointer">
+          ✅ Guardar y Cerrar
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 overflow-y-auto pr-1">
+        <!-- Columna Izquierda: Vista Previa 3D + Presets -->
+        <div class="md:col-span-5 flex flex-col gap-3">
+          <div class="bg-gradient-to-b from-sky-900/60 to-slate-950 border-2 border-slate-700 rounded-2xl relative overflow-hidden h-64 flex items-center justify-center">
+            <canvas id="studio-preview-canvas" class="w-full h-full"></canvas>
+            <div class="absolute bottom-2 left-2 right-2 text-center text-[11px] text-slate-300 bg-slate-900/75 rounded-lg py-1">
+              Vista previa 3D en tiempo real
+            </div>
+          </div>
+
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs font-bold uppercase text-slate-300 mb-2">⚡ Presets Rápidos</div>
+            <div id="studio-presets" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Controles de Personalización -->
+        <div class="md:col-span-7 flex flex-col gap-3 text-left">
+          <!-- Versión del Cuerpo -->
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs font-bold uppercase text-slate-300 mb-2">🧱 Estilo de Cuerpo</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="studio-body-mc" class="py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer">⛏️ Bloque Minecraft</button>
+              <button id="studio-body-rb" class="py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer">🧱 Clásico Roblox</button>
+            </div>
+          </div>
+
+          <!-- Colores -->
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+            <div class="text-xs font-bold uppercase text-slate-300 mb-2">🎨 Colores del Personaje</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div>
+                <div class="text-slate-400 mb-1">Piel</div>
+                <div id="colors-skin" class="flex gap-1 flex-wrap"></div>
+              </div>
+              <div>
+                <div class="text-slate-400 mb-1">Camisa</div>
+                <div id="colors-shirt" class="flex gap-1 flex-wrap"></div>
+              </div>
+              <div>
+                <div class="text-slate-400 mb-1">Pantalón</div>
+                <div id="colors-pants" class="flex gap-1 flex-wrap"></div>
+              </div>
+              <div>
+                <div class="text-slate-400 mb-1">Pelo</div>
+                <div id="colors-hair" class="flex gap-1 flex-wrap"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Accesorios -->
+          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="text-xs font-bold uppercase text-slate-300 mb-1.5">👑 Sombrero / Casco</div>
+              <div id="studio-hats" class="flex gap-1.5 flex-wrap"></div>
+            </div>
+            <div>
+              <div class="text-xs font-bold uppercase text-slate-300 mb-1.5">🎒 Espalda</div>
+              <div id="studio-backs" class="flex gap-1.5 flex-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Características / Atributos RPG -->
+          <div class="bg-slate-800/80 border border-amber-500/40 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase text-amber-300">⚡ Características del Héroe</span>
+              <span class="text-xs font-bold bg-amber-500/20 text-amber-300 px-2.5 py-0.5 rounded-full">
+                Puntos disponibles: <span id="studio-points-left">4</span>
+              </span>
+            </div>
+            <div id="studio-stats" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MAPA DE 20 MUNDOS -->
+  <div id="world-map-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="max-w-4xl w-full max-h-[90vh] bg-slate-900 border-4 border-slate-700 rounded-3xl p-5 md:p-6 flex flex-col shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-2xl md:text-3xl font-extrabold text-yellow-300">🗺️ Mapa de los 20 Reinos</h2>
+          <p class="text-xs md:text-sm text-slate-300">Avanza superando cada mundo para desbloquear el siguiente nivel escolar.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-reset-db" class="roblox-btn roblox-red px-3 py-1.5 rounded-xl text-xs font-bold border border-red-400 cursor-pointer">
+            🗑️ Reiniciar Datos
+          </button>
+          <button id="btn-close-map" class="bg-slate-800 hover:bg-slate-700 px-3.5 py-1.5 rounded-xl font-bold text-lg cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div id="world-map-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE PAUSA -->
+  <div id="pause-screen" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="max-w-sm w-full bg-slate-900 border-4 border-slate-700 rounded-3xl p-6 text-center shadow-2xl animate-pop">
+      <h2 class="text-3xl font-extrabold mb-2">⏸️ PAUSA</h2>
+      <p class="text-slate-400 text-sm mb-5">Tu progreso de sección está a salvo.</p>
+      <div class="flex flex-col gap-3">
+        <button id="btn-resume" class="roblox-btn roblox-green py-3 rounded-2xl font-bold text-xl border border-emerald-300 cursor-pointer">
+          ▶ Continuar
+        </button>
+        <button id="btn-respawn-pause" class="roblox-btn roblox-blue py-3 rounded-2xl font-bold text-lg border border-blue-300 cursor-pointer">
+          🔄 Ir al Checkpoint (R)
+        </button>
+        <button id="btn-quit" class="roblox-btn roblox-red py-3 rounded-2xl font-bold text-lg border border-red-300 cursor-pointer">
+          🏠 Menú Principal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TECLADO NUMÉRICO -->
+  <div id="keypad-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div id="keypad-box" class="max-w-sm w-full bg-slate-800 border-4 border-slate-600 rounded-3xl p-5 shadow-2xl animate-pop transition-colors duration-200">
+      <div class="flex items-center justify-between mb-2">
+        <span id="keypad-title" class="text-xs font-extrabold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/50 px-3 py-1 rounded-full">
+          🔐 CLAVE
+        </span>
+        <button id="btn-keypad-close" class="text-slate-400 hover:text-white font-bold text-xl px-2 cursor-pointer">✕</button>
+      </div>
+
+      <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl py-3.5 px-3 text-center mb-3">
+        <div id="keypad-reward-badge" class="text-xs text-amber-300 font-bold mb-1">Recompensa: Abrir Puerta</div>
+        <div id="keypad-question" class="text-3xl md:text-4xl font-extrabold text-yellow-300 tracking-wide">
+          8 + 7 = ?
+        </div>
+      </div>
+
+      <div class="bg-emerald-950 border-4 border-slate-950 rounded-xl py-2.5 px-4 mb-3.5 text-right font-mono-led text-3xl font-bold text-emerald-400 tracking-widest shadow-inner min-h-[56px] flex items-center justify-end">
+        <span id="keypad-input-display">_</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="1">1</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="2">2</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="3">3</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="4">4</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="5">5</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="6">6</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="7">7</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="8">8</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="9">9</button>
+        <button id="btn-keypad-clear" class="roblox-btn roblox-red py-2.5 rounded-xl font-extrabold text-sm border border-red-400 cursor-pointer">BORRAR</button>
+        <button class="num-btn roblox-btn roblox-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="0">0</button>
+        <button id="btn-keypad-submit" class="roblox-btn roblox-green py-2.5 rounded-xl font-extrabold text-sm border border-emerald-300 cursor-pointer">VERIFICAR</button>
+      </div>
+      <p class="text-center text-[11px] text-rose-300 mt-2.5 font-semibold">
+        ⚠️ ¡Cuidado! Cada error te quita 1 corazón ❤️
+      </p>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE VICTORIA DEL MUNDO -->
+  <div id="victory-screen" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="max-w-md w-full bg-slate-900 border-4 border-yellow-400 rounded-3xl p-6 text-center shadow-2xl animate-pop">
+      <div class="text-5xl mb-2">🏆</div>
+      <h2 class="text-3xl font-extrabold text-yellow-300 mb-1">¡MUNDO COMPLETADO!</h2>
+      <p id="victory-world-name" class="text-sky-300 font-bold text-sm mb-3">Reino de los Bloques Verdes</p>
+      <div id="victory-stars" class="text-4xl tracking-widest mb-4">⭐⭐⭐</div>
+
+      <div class="bg-slate-800/90 border-2 border-slate-700 rounded-2xl p-4 mb-5 space-y-2 text-left text-sm">
+        <div class="flex justify-between">
+          <span class="text-slate-300">⏱️ Tiempo:</span>
+          <span id="victory-time" class="font-mono-led font-bold text-sky-300">00:00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">🧮 Problemas resueltos:</span>
+          <span id="victory-problems" class="font-bold text-emerald-400">21 / 21</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">👾 Monstruos derrotados:</span>
+          <span id="victory-monsters" class="font-bold text-rose-300">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">💾 Base de datos:</span>
+          <span class="font-bold text-yellow-300">¡Progreso Guardado!</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-next-world" class="roblox-btn roblox-green py-3.5 rounded-2xl font-extrabold text-lg border border-emerald-300 cursor-pointer">
+          ➡️ Avanzar al Siguiente Mundo
+        </button>
+        <button id="btn-play-again" class="roblox-btn roblox-blue py-3 rounded-2xl font-bold text-base border border-blue-300 cursor-pointer">
+          🔁 Repetir este Mundo
+        </button>
+        <button id="btn-victory-menu" class="roblox-btn roblox-slate py-2.5 rounded-2xl font-bold text-sm border border-slate-500 cursor-pointer">
+          🏠 Menú Principal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
