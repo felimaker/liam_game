@@ -1,6 +1,6 @@
 /**
  * audio.js
- * Sintetizador procedural estilo arcade/Roblox/Minecraft usando Web Audio API nativa.
+ * Sintetizador procedural estilo arcade 3D usando Web Audio API nativa.
  */
 
 class SoundEngine {

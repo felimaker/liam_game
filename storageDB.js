@@ -1,28 +1,29 @@
 /**
  * storageDB.js
- * Base de datos temporal/local ligera (IndexedDB con respaldo en localStorage)
- * para guardar progreso de los 20 mundos, personalización del héroe, atributos RPG y vista.
+ * Base de datos local ligera en el navegador (IndexedDB con respaldo en localStorage)
+ * para guardar partidas, nombre del avatar, personalización, atributos y avance en los 20 mundos.
  */
 
-const DB_NAME = 'MathObby3D_LiteDB';
-const DB_VERSION = 2;
+const DB_NAME = 'LiamOne_LiteDB';
+const DB_VERSION = 3;
 const STORE_NAME = 'player_progress';
-const FALLBACK_KEY = 'math_obby_3d_lite_db_v2';
+const FALLBACK_KEY = 'liam_one_lite_db_v3';
 
 export const DEFAULT_CHARACTER = {
-  bodyStyle: 'minecraft', // 'minecraft' | 'roblox'
-  viewMode: 'minecraft_1st', // 'minecraft_1st' | 'roblox_3rd'
+  avatarName: 'Liam',
+  bodyStyle: 'cubico',       // 'cubico' | 'clasico'
+  viewMode: 'first_person',  // 'first_person' | 'third_person'
   skinColor: '#f1c27d',
   shirtColor: '#0ea5e9',
   pantsColor: '#1e3a8a',
   hairColor: '#451a03',
-  hat: 'none', // 'none' | 'crown' | 'helmet' | 'ninja' | 'pirate'
-  back: 'cape', // 'none' | 'cape' | 'jetpack' | 'wings'
+  hat: 'none',               // 'none' | 'crown' | 'helmet' | 'ninja' | 'pirate'
+  back: 'cape',              // 'none' | 'cape' | 'jetpack' | 'wings'
   stats: {
-    vitality: 1, // +1 corazón por punto extra
-    agility: 1,  // +velocidad
-    jump: 1,     // +altura de salto
-    power: 1     // +daño con herramientas
+    vitality: 1,
+    agility: 1,
+    jump: 1,
+    power: 1
   }
 };
 
@@ -30,12 +31,30 @@ const DEFAULT_SAVE = {
   id: 'main_profile',
   unlockedWorld: 1,
   currentWorld: 1,
-  selectedSkin: 'steve_azul',
+  selectedSkin: 'explorador_azul',
   character: structuredClone(DEFAULT_CHARACTER),
   totalProblemsSolved: 0,
   totalMonstersDefeated: 0,
   worldStats: {}
 };
+
+function normalizeCharacter(charObj = {}) {
+  const merged = {
+    ...DEFAULT_CHARACTER,
+    ...charObj,
+    stats: { ...DEFAULT_CHARACTER.stats, ...(charObj.stats || {}) }
+  };
+  if (merged.bodyStyle !== 'cubico' && merged.bodyStyle !== 'clasico') {
+    merged.bodyStyle = 'cubico';
+  }
+  if (merged.viewMode !== 'first_person' && merged.viewMode !== 'third_person') {
+    merged.viewMode = 'first_person';
+  }
+  if (!merged.avatarName || !merged.avatarName.trim()) {
+    merged.avatarName = 'Liam';
+  }
+  return merged;
+}
 
 class LiteDatabase {
   constructor() {
@@ -64,11 +83,7 @@ class LiteDatabase {
         this.cache = {
           ...DEFAULT_SAVE,
           ...saved,
-          character: {
-            ...DEFAULT_CHARACTER,
-            ...(saved.character || {}),
-            stats: { ...DEFAULT_CHARACTER.stats, ...(saved.character?.stats || {}) }
-          }
+          character: normalizeCharacter(saved.character)
         };
       } else {
         this.cache = structuredClone(DEFAULT_SAVE);
@@ -81,11 +96,7 @@ class LiteDatabase {
         this.cache = {
           ...DEFAULT_SAVE,
           ...parsed,
-          character: {
-            ...DEFAULT_CHARACTER,
-            ...(parsed.character || {}),
-            stats: { ...DEFAULT_CHARACTER.stats, ...(parsed.character?.stats || {}) }
-          }
+          character: normalizeCharacter(parsed.character)
         };
       } catch {
         this.cache = structuredClone(DEFAULT_SAVE);

@@ -14,11 +14,11 @@ import {
 
 /**
  * game.js
- * Motor 3D completo con:
- *  - Selector dual: Bracitos Minecraft (1ra Persona) vs Vista Roblox (3ra Persona)
- *  - Taller de Héroe 3D en vivo (cuerpo, colores, accesorios, atributos RPG)
+ * Motor 3D de LIAM ONE:
+ *  - Selector dual: 1ra Persona (Bracitos 3D) vs 3ra Persona (Cámara Orbital)
+ *  - Taller de Héroe 3D en vivo con nombre de avatar editable
  *  - 20 Mundos temáticos de 10 secciones cerradas y 21 retos matemáticos
- *  - Combate con herramientas, vida por corazones y guardado en Lite DB
+ *  - Combate con herramientas, vida por corazones y guardado en el navegador
  */
 
 const PLAYER_RADIUS = 0.42;
@@ -27,14 +27,14 @@ const EYE_HEIGHT = 1.62;
 const GRAVITY = 28.0;
 const INTERACT_DISTANCE = 3.8;
 const TOTAL_PROBLEMS_PER_WORLD = 21;
-const MAX_STAT_POINTS = 8; // 4 base + 4 puntos extra para repartir
+const MAX_STAT_POINTS = 8;
 
 const TOOL_ORDER = ['sword', 'pistol', 'spear', 'pickaxe', 'key'];
 
 // ============================================================================
 // ESTADO GLOBAL
 // ============================================================================
-let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'KEYPAD' | 'PAUSED' | 'VICTORY'
+let gameState = 'MENU';
 let currentWorldId = 1;
 let currentTheme = WORLD_THEMES[0];
 let characterConfig = structuredClone(DEFAULT_CHARACTER);
@@ -43,27 +43,22 @@ let scene, camera, renderer, controls;
 let world = null;
 let puzzles = null;
 
-// Personaje 3D y Bracitos 1ra Persona
 let playerChar = null;
 let fpArms = null;
 
-// Vista previa 3D del Taller de Héroe
 let studioScene, studioCamera, studioRenderer, studioChar;
 let studioOpen = false;
 
-// Física del jugador
 const playerPos = new THREE.Vector3(0, 2, 5.5);
 const playerVel = new THREE.Vector3(0, 0, 0);
 let onGround = false;
 let currentSpawn = new THREE.Vector3(0, 2, 5.5);
 
-// Atributos efectivos calculados desde characterConfig.stats
 let maxHearts = 5;
 let moveSpeed = 9.0;
 let jumpSpeed = 11.8;
 let weaponDamageBonus = 0;
 
-// Vida, inventario y combate
 let hearts = 5;
 let invulnTimer = 0;
 let attackTimer = 0;
@@ -91,6 +86,7 @@ let confettiParticles = [];
 const container = document.getElementById('game-container');
 const hud = document.getElementById('hud');
 const damageFlash = document.getElementById('damage-flash');
+const hudAvatarName = document.getElementById('hud-avatar-name');
 const hudWorldIcon = document.getElementById('hud-world-icon');
 const hudWorldName = document.getElementById('hud-world-name');
 const hudSection = document.getElementById('hud-section');
@@ -102,6 +98,9 @@ const interactPrompt = document.getElementById('interact-prompt');
 const interactText = document.getElementById('interact-text');
 const toastBanner = document.getElementById('toast-banner');
 const hotbarSlotsEl = document.getElementById('hotbar-slots');
+
+const inputAvatarName = document.getElementById('input-avatar-name');
+const studioAvatarName = document.getElementById('studio-avatar-name');
 
 const startScreen = document.getElementById('start-screen');
 const studioModal = document.getElementById('character-studio-modal');
@@ -179,7 +178,7 @@ function applyThemeAtmosphere(theme) {
 }
 
 // ============================================================================
-// TALLER DE HÉROE 3D (VISTA PREVIA EN VIVO Y PERSONALIZACIÓN)
+// TALLER DE HÉROE 3D
 // ============================================================================
 function initStudioPreview() {
   const canvas = document.getElementById('studio-preview-canvas');
@@ -209,7 +208,8 @@ function refreshStudioCharacter() {
 }
 
 function renderStudioControls() {
-  // Presets rápidos
+  studioAvatarName.value = characterConfig.avatarName || 'Liam';
+
   const presetsEl = document.getElementById('studio-presets');
   presetsEl.innerHTML = '';
   Object.values(HERO_PRESETS).forEach((p) => {
@@ -234,17 +234,15 @@ function renderStudioControls() {
     presetsEl.appendChild(btn);
   });
 
-  // Estilo de cuerpo
-  const btnMC = document.getElementById('studio-body-mc');
-  const btnRB = document.getElementById('studio-body-rb');
-  btnMC.className = `py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer ${
-    characterConfig.bodyStyle === 'minecraft' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'
+  const btnCubico = document.getElementById('studio-body-cubico');
+  const btnClasico = document.getElementById('studio-body-clasico');
+  btnCubico.className = `py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer ${
+    characterConfig.bodyStyle === 'cubico' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'
   }`;
-  btnRB.className = `py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer ${
-    characterConfig.bodyStyle === 'roblox' ? 'border-sky-400 bg-sky-500/25 text-sky-200' : 'border-slate-700 bg-slate-900 text-slate-300'
+  btnClasico.className = `py-2 px-3 rounded-xl border-2 font-bold text-sm cursor-pointer ${
+    characterConfig.bodyStyle === 'clasico' ? 'border-sky-400 bg-sky-500/25 text-sky-200' : 'border-slate-700 bg-slate-900 text-slate-300'
   }`;
 
-  // Paletas de colores
   const palettes = {
     skinColor: ['#f1c27d', '#fde68a', '#d97706', '#78350f', '#38bdf8', '#e2e8f0'],
     shirtColor: ['#0ea5e9', '#ef4444', '#10b981', '#f59e0b', '#a855f7', '#f8fafc'],
@@ -276,7 +274,6 @@ function renderStudioControls() {
     });
   });
 
-  // Sombreros
   const hats = [
     { id: 'none', label: '❌' },
     { id: 'crown', label: '👑' },
@@ -301,7 +298,6 @@ function renderStudioControls() {
     hatsEl.appendChild(b);
   });
 
-  // Espalda
   const backs = [
     { id: 'none', label: '❌' },
     { id: 'cape', label: '🦸' },
@@ -325,7 +321,6 @@ function renderStudioControls() {
     backsEl.appendChild(b);
   });
 
-  // Atributos RPG
   const stats = characterConfig.stats;
   const used = stats.vitality + stats.agility + stats.jump + stats.power;
   const pointsLeft = MAX_STAT_POINTS - used;
@@ -372,31 +367,39 @@ function renderStudioControls() {
 // ============================================================================
 // MENÚ PRINCIPAL Y MAPA DE 20 MUNDOS
 // ============================================================================
+function syncAvatarName(newName) {
+  const clean = newName.slice(0, 18);
+  characterConfig.avatarName = clean || 'Liam';
+  inputAvatarName.value = clean;
+  studioAvatarName.value = clean;
+  db.save({ character: characterConfig });
+}
+
 function refreshMenuUI() {
   const data = db.getData();
   currentWorldId = Math.min(data.currentWorld || 1, data.unlockedWorld || 1);
   currentTheme = getThemeById(currentWorldId);
 
-  // Actualizar botones de vista (Minecraft vs Roblox)
-  const btnMC = document.getElementById('btn-view-mc');
-  const btnRB = document.getElementById('btn-view-rb');
-  if (characterConfig.viewMode === 'minecraft_1st') {
-    btnMC.className = 'view-select-btn p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 flex items-center gap-3 cursor-pointer transition-all';
-    btnRB.className = 'view-select-btn p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/80 hover:border-sky-400 flex items-center gap-3 cursor-pointer transition-all';
+  inputAvatarName.value = characterConfig.avatarName || 'Liam';
+
+  const btnFP = document.getElementById('btn-view-fp');
+  const btnTP = document.getElementById('btn-view-tp');
+  if (characterConfig.viewMode === 'first_person') {
+    btnFP.className = 'view-select-btn p-3 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 flex items-center gap-3 cursor-pointer transition-all';
+    btnTP.className = 'view-select-btn p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/80 hover:border-sky-400 flex items-center gap-3 cursor-pointer transition-all';
   } else {
-    btnRB.className = 'view-select-btn p-3 rounded-2xl border-2 border-sky-400 bg-sky-500/20 flex items-center gap-3 cursor-pointer transition-all';
-    btnMC.className = 'view-select-btn p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/80 hover:border-emerald-400 flex items-center gap-3 cursor-pointer transition-all';
+    btnTP.className = 'view-select-btn p-3 rounded-2xl border-2 border-sky-400 bg-sky-500/20 flex items-center gap-3 cursor-pointer transition-all';
+    btnFP.className = 'view-select-btn p-3 rounded-2xl border-2 border-slate-700 bg-slate-800/80 hover:border-emerald-400 flex items-center gap-3 cursor-pointer transition-all';
   }
 
-  // Resumen del héroe
   const st = characterConfig.stats;
-  const styleLabel = characterConfig.bodyStyle === 'roblox' ? 'Roblox' : 'Minecraft';
+  const styleLabel = characterConfig.bodyStyle === 'clasico' ? 'Clásico' : 'Cúbico';
   const hatIcons = { none: 'Sin sombrero', crown: '👑', helmet: '🪖', ninja: '🥷', pirate: '🏴‍☠️' };
-  document.getElementById('menu-hero-badge').textContent = characterConfig.bodyStyle === 'roblox' ? '🧱' : '⛏️';
+  document.getElementById('menu-hero-badge').textContent = characterConfig.bodyStyle === 'clasico' ? '🧱' : '🟦';
   document.getElementById('menu-hero-summary').textContent =
     `Estilo ${styleLabel} · ${hatIcons[characterConfig.hat] || ''} · ❤️${4 + st.vitality} ⚡${st.agility} 🦘${st.jump} ⚔️${st.power}`;
 
-  document.getElementById('db-badge').textContent = `💾 Desbloqueado: Mundo ${data.unlockedWorld}/20`;
+  document.getElementById('db-badge').textContent = `💾 Guardado en Navegador: Mundo ${data.unlockedWorld}/20`;
   document.getElementById('menu-world-icon').textContent = currentTheme.icon;
   document.getElementById('menu-world-grade').textContent = `Mundo ${currentTheme.id} · ${currentTheme.grade}`;
   document.getElementById('menu-world-name').textContent = currentTheme.name;
@@ -462,7 +465,7 @@ function renderWorldMap() {
 }
 
 // ============================================================================
-// CONSTRUCCIÓN DEL MUNDO Y ARRANQUE DE PARTIDA
+// CONSTRUCCIÓN DEL MUNDO Y ARRANQUE
 // ============================================================================
 function clearWorld() {
   for (let i = scene.children.length - 1; i >= 0; i--) {
@@ -483,11 +486,13 @@ function rebuildMenuPreview() {
 
 function startWorld(worldId) {
   sound.init();
+  if (!characterConfig.avatarName || !characterConfig.avatarName.trim()) {
+    characterConfig.avatarName = 'Liam';
+  }
   currentWorldId = worldId;
   currentTheme = getThemeById(worldId);
   db.save({ currentWorld: worldId, character: characterConfig });
 
-  // Aplicar atributos del héroe
   const st = characterConfig.stats;
   maxHearts = 4 + st.vitality;
   moveSpeed = 8.4 + st.agility * 0.75;
@@ -500,7 +505,6 @@ function startWorld(worldId) {
   puzzles = generateWorldPuzzles(currentTheme);
   world = buildThemedWorld(scene, currentTheme, puzzles);
 
-  // Crear personaje 3D completo + bracitos en 1ra persona
   playerChar = createBlockyCharacter(characterConfig);
   scene.add(playerChar.mesh);
 
@@ -541,24 +545,24 @@ function startWorld(worldId) {
 }
 
 // ============================================================================
-// CÁMARA MINECRAFT (1ra PERSONA BRACITOS) VS ROBLOX (3ra PERSONA)
+// CÁMARA 1RA PERSONA VS 3RA PERSONA
 // ============================================================================
 function updateCameraVisibility() {
   const btnCam = document.getElementById('btn-camera');
-  if (characterConfig.viewMode === 'minecraft_1st') {
+  if (characterConfig.viewMode === 'first_person') {
     if (playerChar) playerChar.mesh.visible = false;
     if (fpArms) fpArms.mesh.visible = true;
-    btnCam.textContent = '⛏️ Minecraft [V]';
+    btnCam.textContent = '🖐️ 1ra Persona [V]';
   } else {
     if (playerChar) playerChar.mesh.visible = true;
     if (fpArms) fpArms.mesh.visible = false;
-    btnCam.textContent = '🧱 Roblox [V]';
+    btnCam.textContent = '🏃 3ra Persona [V]';
   }
 }
 
 function toggleCameraMode() {
   characterConfig.viewMode =
-    characterConfig.viewMode === 'minecraft_1st' ? 'roblox_3rd' : 'minecraft_1st';
+    characterConfig.viewMode === 'first_person' ? 'third_person' : 'first_person';
   db.save({ character: characterConfig });
   sound.beep();
   updateCameraVisibility();
@@ -877,7 +881,6 @@ function updatePhysics(dt) {
     }
   }
 
-  // Animación del personaje y colocación de cámara (Minecraft 1ra vs Roblox 3ra)
   const yaw = Math.atan2(forwardVec.x, forwardVec.z) + Math.PI;
   if (playerChar) {
     playerChar.mesh.position.copy(playerPos);
@@ -888,10 +891,9 @@ function updatePhysics(dt) {
     fpArms.animate(dt, isMoving && onGround, attackTimer);
   }
 
-  if (characterConfig.viewMode === 'minecraft_1st') {
+  if (characterConfig.viewMode === 'first_person') {
     camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
   } else {
-    // Vista Roblox 3ra persona orbital detrás/arriba del jugador
     const camDir = new THREE.Vector3();
     camera.getWorldDirection(camDir);
     const camTarget = new THREE.Vector3(playerPos.x, playerPos.y + 2.35, playerPos.z)
@@ -1074,6 +1076,7 @@ async function triggerVictory() {
     monstersDefeated
   });
 
+  document.getElementById('victory-avatar-name').textContent = characterConfig.avatarName || 'Liam';
   document.getElementById('victory-world-name').textContent = `${currentTheme.icon} ${currentTheme.name}`;
   document.getElementById('victory-stars').textContent = '⭐'.repeat(starsCount);
   document.getElementById('victory-time').textContent = formatTime(elapsedSeconds);
@@ -1092,6 +1095,7 @@ function formatTime(secs) {
 }
 
 function updateHUD() {
+  hudAvatarName.textContent = characterConfig.avatarName || 'Liam';
   hudWorldIcon.textContent = currentTheme.icon;
   hudWorldName.textContent = `Mundo ${currentTheme.id}: ${currentTheme.name}`;
   hudSection.textContent = `Sección ${currentSection}/10`;
@@ -1114,21 +1118,22 @@ function showToast(msg, colorClass = 'bg-emerald-600/95 border-emerald-300') {
 // EVENTOS UI
 // ============================================================================
 function setupEventListeners() {
-  // Selector de Vista Minecraft / Roblox en Menú
-  document.getElementById('btn-view-mc').addEventListener('click', () => {
+  inputAvatarName.addEventListener('input', (e) => syncAvatarName(e.target.value));
+  studioAvatarName.addEventListener('input', (e) => syncAvatarName(e.target.value));
+
+  document.getElementById('btn-view-fp').addEventListener('click', () => {
     sound.beep();
-    characterConfig.viewMode = 'minecraft_1st';
+    characterConfig.viewMode = 'first_person';
     db.save({ character: characterConfig });
     refreshMenuUI();
   });
-  document.getElementById('btn-view-rb').addEventListener('click', () => {
+  document.getElementById('btn-view-tp').addEventListener('click', () => {
     sound.beep();
-    characterConfig.viewMode = 'roblox_3rd';
+    characterConfig.viewMode = 'third_person';
     db.save({ character: characterConfig });
     refreshMenuUI();
   });
 
-  // Taller de Héroe 3D
   document.getElementById('btn-open-studio').addEventListener('click', () => {
     sound.beep();
     studioOpen = true;
@@ -1148,20 +1153,19 @@ function setupEventListeners() {
     refreshMenuUI();
   });
 
-  document.getElementById('studio-body-mc').addEventListener('click', () => {
+  document.getElementById('studio-body-cubico').addEventListener('click', () => {
     sound.beep();
-    characterConfig.bodyStyle = 'minecraft';
+    characterConfig.bodyStyle = 'cubico';
     refreshStudioCharacter();
     renderStudioControls();
   });
-  document.getElementById('studio-body-rb').addEventListener('click', () => {
+  document.getElementById('studio-body-clasico').addEventListener('click', () => {
     sound.beep();
-    characterConfig.bodyStyle = 'roblox';
+    characterConfig.bodyStyle = 'clasico';
     refreshStudioCharacter();
     renderStudioControls();
   });
 
-  // Botones principales
   document.getElementById('btn-play').addEventListener('click', () => startWorld(currentWorldId));
   document.getElementById('btn-open-map').addEventListener('click', () => {
     sound.beep();

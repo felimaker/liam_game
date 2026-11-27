@@ -254,7 +254,7 @@ function createToolLockedObject(scene, colliders, interactables, { x, y, z, requ
       transparent: true, opacity: 0.82
     });
   } else {
-    // Cofre cerrado estilo Minecraft/Roblox
+    // Cofre cerrado estilo bloques 3D
     const chestBody = new THREE.Mesh(
       new THREE.BoxGeometry(1.5, 1.1, 1.1),
       new THREE.MeshStandardMaterial({ map: createStudTexture('#b45309', 1, 1), roughness: 0.5 })

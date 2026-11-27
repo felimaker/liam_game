@@ -2,18 +2,18 @@ import * as THREE from 'three';
 
 /**
  * character.js
- * Generador avanzado de personaje 3D con dos versiones seleccionables:
- *  - Estilo Minecraft (cúbico, bracitos en 1ra persona)
- *  - Estilo Roblox (cabeza cilíndrica/redondeada clásica R6, proporciones Roblox)
+ * Generador de personaje 3D con dos estilos seleccionables:
+ *  - Estilo Cúbico (bloques cuadrados con bracitos en 1ra persona)
+ *  - Estilo Clásico (cabeza redondeada y proporciones anchas)
  * Incluye personalización completa: colores, sombreros, accesorios de espalda,
  * bracitos duales en 1ra persona, herramientas 3D y monstruos.
  */
 
 export const HERO_PRESETS = {
-  steve_azul: {
+  explorador_azul: {
     name: 'Explorador Azul',
     icon: '🧑',
-    bodyStyle: 'minecraft',
+    bodyStyle: 'cubico',
     skinColor: '#f1c27d',
     shirtColor: '#0ea5e9',
     pantsColor: '#1e3a8a',
@@ -21,10 +21,10 @@ export const HERO_PRESETS = {
     hat: 'none',
     back: 'cape'
   },
-  noob_roblox: {
-    name: 'Clásico Roblox',
+  clasico_bloque: {
+    name: 'Clásico Bloques',
     icon: '🧱',
-    bodyStyle: 'roblox',
+    bodyStyle: 'clasico',
     skinColor: '#facc15',
     shirtColor: '#2563eb',
     pantsColor: '#22c55e',
@@ -35,7 +35,7 @@ export const HERO_PRESETS = {
   caballero_oro: {
     name: 'Caballero Dorado',
     icon: '🛡️',
-    bodyStyle: 'minecraft',
+    bodyStyle: 'cubico',
     skinColor: '#fde68a',
     shirtColor: '#f59e0b',
     pantsColor: '#78350f',
@@ -46,7 +46,7 @@ export const HERO_PRESETS = {
   ninja_verde: {
     name: 'Ninja Esmeralda',
     icon: '🥷',
-    bodyStyle: 'roblox',
+    bodyStyle: 'clasico',
     skinColor: '#e2e8f0',
     shirtColor: '#10b981',
     pantsColor: '#0f172a',
@@ -57,7 +57,7 @@ export const HERO_PRESETS = {
   astro_blanco: {
     name: 'Astronauta Estelar',
     icon: '👨‍🚀',
-    bodyStyle: 'minecraft',
+    bodyStyle: 'cubico',
     skinColor: '#38bdf8',
     shirtColor: '#f8fafc',
     pantsColor: '#64748b',
@@ -239,10 +239,10 @@ function buildBackAccessory(backType) {
 }
 
 /**
- * Construye el personaje 3D completo (versión Minecraft o versión Roblox).
+ * Construye el personaje 3D completo (estilo Cúbico o estilo Clásico).
  */
 export function createBlockyCharacter(config) {
-  const isRoblox = config.bodyStyle === 'roblox';
+  const isClassic = config.bodyStyle === 'clasico';
   const root = new THREE.Group();
 
   const skinMat = new THREE.MeshStandardMaterial({ color: config.skinColor, roughness: 0.55 });
@@ -251,8 +251,7 @@ export function createBlockyCharacter(config) {
   const hairMat = new THREE.MeshStandardMaterial({ color: config.hairColor, roughness: 0.7 });
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
-  // Piernas
-  const legW = isRoblox ? 0.27 : 0.24;
+  const legW = isClassic ? 0.27 : 0.24;
   const leftLeg = new THREE.Group();
   leftLeg.position.set(-0.15, 0.7, 0);
   const leftLegMesh = new THREE.Mesh(new THREE.BoxGeometry(legW, 0.7, 0.27), pantsMat);
@@ -267,61 +266,56 @@ export function createBlockyCharacter(config) {
   rightLegMesh.castShadow = true;
   rightLeg.add(rightLegMesh);
 
-  // Torso (en Roblox es un poco más ancho estilo R6)
-  const torsoW = isRoblox ? 0.62 : 0.54;
+  const torsoW = isClassic ? 0.62 : 0.54;
   const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, 0.68, 0.3), shirtMat);
   torso.position.y = 1.04;
   torso.castShadow = true;
 
-  // Accesorio de espalda
   const backAcc = buildBackAccessory(config.back);
   backAcc.position.set(0, 1.15, 0);
   root.add(backAcc);
 
-  // Cabeza (cilindro redondeado en Roblox vs cubo en Minecraft)
   const head = new THREE.Group();
   head.position.set(0, 1.62, 0);
-  if (isRoblox) {
-    const rHead = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.46, 16), skinMat);
-    rHead.castShadow = true;
+  if (isClassic) {
+    const cHead = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.46, 16), skinMat);
+    cHead.castShadow = true;
     const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.04), eyeMat);
     eyeL.position.set(-0.09, 0.04, -0.24);
     const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.04), eyeMat);
     eyeR.position.set(0.09, 0.04, -0.24);
     const smile = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.04), eyeMat);
     smile.position.set(0, -0.08, -0.24);
-    head.add(rHead, eyeL, eyeR, smile);
+    head.add(cHead, eyeL, eyeR, smile);
   } else {
-    const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), skinMat);
-    mHead.castShadow = true;
+    const bHead = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), skinMat);
+    bHead.castShadow = true;
     const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.5), hairMat);
     hairTop.position.y = 0.2;
     const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
     eyeL.position.set(-0.11, 0.02, -0.24);
     const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), eyeMat);
     eyeR.position.set(0.11, 0.02, -0.24);
-    head.add(mHead, hairTop, eyeL, eyeR);
+    head.add(bHead, hairTop, eyeL, eyeR);
   }
 
-  // Sombrero
   if (config.hat && config.hat !== 'none') {
     const hatMesh = buildHatMesh(config.hat);
     hatMesh.position.y = 0.28;
     head.add(hatMesh);
   }
 
-  // Bracitos
-  const armX = isRoblox ? 0.44 : 0.39;
+  const armX = isClassic ? 0.44 : 0.39;
   const leftArm = new THREE.Group();
   leftArm.position.set(-armX, 1.34, 0);
-  const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.22), isRoblox ? skinMat : shirtMat);
+  const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.22), isClassic ? skinMat : shirtMat);
   leftArmMesh.position.y = -0.3;
   leftArmMesh.castShadow = true;
   leftArm.add(leftArmMesh);
 
   const rightArm = new THREE.Group();
   rightArm.position.set(armX, 1.34, 0);
-  const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.22), isRoblox ? skinMat : shirtMat);
+  const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.65, 0.22), isClassic ? skinMat : shirtMat);
   rightArmMesh.position.y = -0.3;
   rightArmMesh.castShadow = true;
   rightArm.add(rightArmMesh);
@@ -364,7 +358,7 @@ export function createBlockyCharacter(config) {
 }
 
 /**
- * Bracitos estilo Minecraft visibles en 1ra Persona (Brazo Izquierdo + Brazo Derecho con herramienta).
+ * Bracitos cúbicos visibles en 1ra Persona (Brazo Izquierdo + Brazo Derecho con herramienta).
  */
 export function createFirstPersonArms(config) {
   const root = new THREE.Group();
@@ -383,12 +377,10 @@ export function createFirstPersonArms(config) {
     return arm;
   }
 
-  // Bracito izquierdo
   const leftGroup = new THREE.Group();
   leftGroup.position.set(-0.46, -0.34, -0.58);
   leftGroup.add(makeArm(false));
 
-  // Bracito derecho + herramienta
   const rightGroup = new THREE.Group();
   rightGroup.position.set(0.46, -0.34, -0.58);
   rightGroup.add(makeArm(true));
