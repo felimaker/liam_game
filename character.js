@@ -66,11 +66,11 @@ export const HERO_PRESETS = {
 };
 
 export const TOOL_DEFS = {
-  sword:   { id: 'sword',   name: 'Espada Láser',     icon: '🗡️', desc: 'Corta monstruos de cerca', price: 0 },
-  pistol:  { id: 'pistol',  name: 'Pistola de Suma',  icon: '🔫', desc: 'Dispara rayos de energía', price: 20 },
-  spear:   { id: 'spear',   name: 'Lanzador Múltiple',icon: '🔱', desc: 'Lanzas de alto daño',     price: 30 },
+  sword: { id: 'sword', name: 'Espada Láser', icon: '🗡️', desc: 'Corta monstruos de cerca', price: 0 },
+  pistol: { id: 'pistol', name: 'Pistola de Suma', icon: '🔫', desc: 'Dispara rayos de energía', price: 20 },
+  spear: { id: 'spear', name: 'Lanzador Múltiple', icon: '🔱', desc: 'Lanzas de alto daño', price: 30 },
   freezer: { id: 'freezer', name: 'Congelador Numérico', icon: '❄️', desc: 'Congela enemigos por 5s', price: 35 },
-  pickaxe: { id: 'pickaxe', name: 'Pico de Cristal',  icon: '⛏️', desc: 'Destruye barreras',        price: 0 }
+  pickaxe: { id: 'pickaxe', name: 'Pico de Cristal', icon: '⛏️', desc: 'Destruye barreras', price: 0 }
 };
 
 export function createToolMesh(toolId) {

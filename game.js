@@ -67,7 +67,9 @@ const keysInventory = { blue: 0, gold: 0 };
 let invulnTimer = 0;
 let attackTimer = 0;
 let attackCooldown = 0;
-const unlockedTools = new Set();
+let unlockedTools = new Set();
+let weaponLevels = { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1 };
+let unlockedAccessories = new Set(['none', 'cape']);
 let equippedTool = null;
 const projectiles = [];
 
@@ -110,6 +112,11 @@ const crosshair = document.getElementById('crosshair');
 const interactPrompt = document.getElementById('interact-prompt');
 const interactText = document.getElementById('interact-text');
 const toastBanner = document.getElementById('toast-banner');
+const rewardBurst = document.getElementById('reward-burst');
+const rewardBurstCard = document.getElementById('reward-burst-card');
+const rewardBurstIcon = document.getElementById('reward-burst-icon');
+const rewardBurstTitle = document.getElementById('reward-burst-title');
+const rewardBurstSub = document.getElementById('reward-burst-sub');
 const hotbarSlotsEl = document.getElementById('hotbar-slots');
 
 const inputAvatarName = document.getElementById('input-avatar-name');
@@ -341,51 +348,151 @@ function openSettings() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
+function showBigReward(icon, title, subtitle = '', borderColor = 'border-yellow-400') {
+  rewardBurstIcon.textContent = icon;
+  rewardBurstTitle.textContent = title;
+  rewardBurstSub.textContent = subtitle;
+  rewardBurstCard.className = `bg-slate-900/95 border-4 ${borderColor} rounded-3xl px-7 py-4 shadow-2xl text-center flex items-center gap-4`;
+
+  rewardBurst.classList.remove('hidden', 'animate-reward');
+  void rewardBurst.offsetWidth;
+  rewardBurst.classList.add('animate-reward');
+
+  clearTimeout(showBigReward._t);
+  showBigReward._t = setTimeout(() => {
+    rewardBurst.classList.add('hidden');
+    rewardBurst.classList.remove('animate-reward');
+  }, 1900);
+}
+
 function renderShopModal() {
   document.getElementById('shop-coins').textContent = `${sessionCoins} 🪙`;
   const list = document.getElementById('shop-items');
   list.innerHTML = '';
 
-  const items = [
-    { id: 'pistol',  title: '🔫 Pistola de Suma',      desc: 'Dispara rayos de energía',      price: 20, type: 'weapon' },
-    { id: 'spear',   title: '🔱 Lanzador Múltiple',    desc: 'Lanzas rápidas de alto daño',   price: 30, type: 'weapon' },
-    { id: 'freezer', title: '❄️ Congelador Numérico',  desc: 'Congela enemigos por 5 seg.',   price: 35, type: 'weapon' },
-    { id: 'shield',  title: '🛡️ +1 Escudo Matemático', desc: 'Absorbe errores o golpes',      price: 10, type: 'shield' },
-    { id: 'heart',   title: '❤️ +1 Corazón de Vida',   desc: 'Recupera energía vital',        price: 10, type: 'heart' },
-    { id: 'bluekey', title: '🗝️ Llave Azul',           desc: 'Abre la Sala Secreta Azul',     price: 25, type: 'key' }
+  const shopEntries = [
+    // Armas comprables o mejorables
+    ...['sword', 'pistol', 'spear', 'freezer', 'pickaxe'].map((wid) => {
+      const def = TOOL_DEFS[wid];
+      const owned = unlockedTools.has(wid);
+      const lvl = weaponLevels[wid] || 1;
+      const price = owned ? lvl * 25 : Math.max(20, def.price);
+      const maxed = owned && lvl >= 3;
+      return {
+        id: `wp_${wid}`,
+        title: owned ? `${def.icon} Mejorar ${def.name} (Nv.${lvl})` : `${def.icon} ${def.name}`,
+        desc: owned ? (maxed ? '¡Nivel Máximo alcanzado!' : `Sube a Nv.${lvl + 1} (+1 daño/potencia)`) : def.desc,
+        price,
+        disabled: maxed || sessionCoins < price,
+        btnText: maxed ? '⭐ Nv. MÁX' : owned ? `Mejorar · ${price} 🪙` : `Comprar · ${price} 🪙`,
+        onBuy: () => {
+          if (!owned) {
+            unlockedTools.add(wid);
+            weaponLevels[wid] = 1;
+            equipTool(wid);
+          } else {
+            weaponLevels[wid] = lvl + 1;
+          }
+          db.save({ purchasedWeapons: Array.from(unlockedTools), weaponLevels });
+          renderHotbar();
+          showBigReward(def.icon, owned ? `¡${def.name} Nv.${weaponLevels[wid]}!` : `¡${def.name}!`, 'Mejora equipada', 'border-amber-400');
+        }
+      };
+    }),
+    // Accesorios equipables con monedas
+    {
+      id: 'acc_crown',
+      title: '👑 Corona Dorada',
+      desc: 'Accesorio real para tu avatar 3D',
+      price: 40,
+      disabled: unlockedAccessories.has('crown') || sessionCoins < 40,
+      btnText: unlockedAccessories.has('crown') ? '✅ Desbloqueado' : 'Comprar · 40 🪙',
+      onBuy: () => {
+        unlockedAccessories.add('crown');
+        characterConfig.hat = 'crown';
+        db.save({ unlockedAccessories: Array.from(unlockedAccessories), character: characterConfig });
+        showBigReward('👑', '¡CORONA DORADA!', 'Equipada en tu avatar', 'border-yellow-400');
+      }
+    },
+    {
+      id: 'acc_jetpack',
+      title: '🚀 Jetpack Propulsor',
+      desc: 'Mochila espacial +1 ⚡ Velocidad',
+      price: 50,
+      disabled: unlockedAccessories.has('jetpack') || sessionCoins < 50,
+      btnText: unlockedAccessories.has('jetpack') ? '✅ Desbloqueado' : 'Comprar · 50 🪙',
+      onBuy: () => {
+        unlockedAccessories.add('jetpack');
+        characterConfig.back = 'jetpack';
+        moveSpeed += 0.8;
+        db.save({ unlockedAccessories: Array.from(unlockedAccessories), character: characterConfig });
+        showBigReward('🚀', '¡JETPACK EQUIPADO!', '+Velocidad extra', 'border-sky-400');
+      }
+    },
+    {
+      id: 'acc_wings',
+      title: '🪽 Alas de Cristal',
+      desc: 'Alas luminosas +1 🦘 Salto',
+      price: 60,
+      disabled: unlockedAccessories.has('wings') || sessionCoins < 60,
+      btnText: unlockedAccessories.has('wings') ? '✅ Desbloqueado' : 'Comprar · 60 🪙',
+      onBuy: () => {
+        unlockedAccessories.add('wings');
+        characterConfig.back = 'wings';
+        jumpSpeed += 0.7;
+        db.save({ unlockedAccessories: Array.from(unlockedAccessories), character: characterConfig });
+        showBigReward('🪽', '¡ALAS DE CRISTAL!', '+Salto mejorado', 'border-cyan-400');
+      }
+    },
+    // Suministros
+    {
+      id: 'sup_shield',
+      title: '🛡️ +1 Escudo Matemático',
+      desc: 'Absorbe errores o golpes',
+      price: 10,
+      disabled: sessionCoins < 10,
+      btnText: 'Comprar · 10 🪙',
+      onBuy: () => { shields++; }
+    },
+    {
+      id: 'sup_heart',
+      title: '❤️ +1 Corazón de Vida',
+      desc: 'Recupera energía vital',
+      price: 10,
+      disabled: sessionCoins < 10,
+      btnText: 'Comprar · 10 🪙',
+      onBuy: () => { healPlayer(1); }
+    },
+    {
+      id: 'sup_bluekey',
+      title: '🗝️ Llave Azul',
+      desc: 'Abre la Sala Secreta Azul',
+      price: 25,
+      disabled: sessionCoins < 25,
+      btnText: 'Comprar · 25 🪙',
+      onBuy: () => { keysInventory.blue++; }
+    }
   ];
 
-  items.forEach((it) => {
-    const ownedWeapon = it.type === 'weapon' && unlockedTools.has(it.id);
-    const canAfford = sessionCoins >= it.price && !ownedWeapon;
-
+  shopEntries.forEach((it) => {
     const card = document.createElement('div');
-    card.className = 'bg-slate-800/90 border border-slate-700 rounded-2xl p-3 flex flex-col justify-between';
+    card.className = 'bg-slate-800/90 border-2 border-slate-700 rounded-2xl p-3 flex flex-col justify-between';
     card.innerHTML = `
       <div>
         <div class="font-extrabold text-sm text-white">${it.title}</div>
         <div class="text-xs text-slate-300 mb-2">${it.desc}</div>
       </div>
-      <button ${!canAfford ? 'disabled' : ''} class="arcade-btn ${ownedWeapon ? 'btn-slate' : canAfford ? 'btn-amber' : 'btn-slate opacity-50'} py-1.5 rounded-xl font-bold text-xs cursor-pointer">
-        ${ownedWeapon ? '✅ Ya la tienes' : `Comprar · ${it.price} 🪙`}
+      <button ${it.disabled ? 'disabled' : ''} class="arcade-btn ${it.disabled ? 'btn-slate opacity-55' : 'btn-amber'} py-1.5 rounded-xl font-bold text-xs cursor-pointer">
+        ${it.btnText}
       </button>
     `;
-
     const btn = card.querySelector('button');
-    if (canAfford) {
+    if (!it.disabled) {
       btn.addEventListener('click', () => {
         sessionCoins -= it.price;
         sound.chestOpen();
-        if (it.type === 'weapon') {
-          unlockedTools.add(it.id);
-          equipTool(it.id);
-        } else if (it.type === 'shield') {
-          shields++;
-        } else if (it.type === 'heart') {
-          healPlayer(1);
-        } else if (it.type === 'key') {
-          keysInventory.blue++;
-        }
+        it.onBuy();
+        db.save({ coins: sessionCoins });
         updateHUD();
         renderShopModal();
       });
@@ -719,6 +826,8 @@ function startWorld(worldId) {
   invulnTimer = 0;
   unlockedTools.clear();
   (data.purchasedWeapons || ['sword']).forEach((w) => unlockedTools.add(w));
+  weaponLevels = { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1, ...(data.weaponLevels || {}) };
+  unlockedAccessories = new Set(data.unlockedAccessories || ['none', 'cape']);
   equippedTool = 'sword';
   playerChar.setTool(equippedTool);
   fpArms.setTool(equippedTool);
@@ -787,6 +896,7 @@ function renderHotbar() {
     const def = TOOL_DEFS[tid];
     const has = unlockedTools.has(tid);
     const active = equippedTool === tid;
+    const lvl = weaponLevels[tid] || 1;
 
     const slot = document.createElement('button');
     slot.className = `w-12 h-12 md:w-14 md:h-14 rounded-xl border-2 flex flex-col items-center justify-center relative transition-all pointer-events-auto cursor-pointer ${
@@ -796,10 +906,11 @@ function renderHotbar() {
           ? 'border-slate-500 bg-slate-800/90 hover:border-sky-400'
           : 'border-slate-800 bg-slate-950/80 opacity-40'
     }`;
-    slot.title = has ? `${def.name}: ${def.desc}` : `${def.name} (Bloqueado)`;
+    slot.title = has ? `${def.name} (Nv.${lvl}): ${def.desc}` : `${def.name} (Bloqueado)`;
     slot.innerHTML = `
       <span class="absolute top-0.5 left-1 text-[10px] font-bold text-slate-400">${idx + 1}</span>
       <span class="text-xl md:text-2xl">${has ? def.icon : '🔒'}</span>
+      ${has && lvl > 1 ? `<span class="absolute bottom-0.5 right-1 text-[9px] font-extrabold text-amber-300">Nv.${lvl}</span>` : ''}
     `;
     slot.addEventListener('click', () => equipTool(tid));
     hotbarSlotsEl.appendChild(slot);
@@ -873,6 +984,8 @@ function performAttack() {
   camera.getWorldDirection(dir);
   dir.normalize();
 
+  const dmgBonus = weaponDamageBonus + ((weaponLevels[equippedTool] || 1) - 1);
+
   if (equippedTool === 'sword' || equippedTool === 'pickaxe') {
     sound.swordSwing();
     for (const m of world.monsters) {
@@ -880,7 +993,7 @@ function performAttack() {
       const toM = new THREE.Vector3().subVectors(m.mesh.position, playerPos);
       toM.y = 0;
       if (toM.length() < 3.4) {
-        hitMonster(m, 1 + weaponDamageBonus);
+        hitMonster(m, 1 + dmgBonus);
       }
     }
   } else if (equippedTool === 'pistol' || equippedTool === 'spear' || equippedTool === 'freezer') {
@@ -903,7 +1016,7 @@ function performAttack() {
       vel: dir.clone().multiplyScalar(isSpear ? 24 : 30),
       life: 1.6,
       freeze: isFreeze,
-      damage: (isSpear ? 2 : 1) + weaponDamageBonus
+      damage: (isSpear ? 2 : 1) + dmgBonus
     });
   }
 }
@@ -1017,17 +1130,17 @@ function submitKeypadAnswer() {
     if (activeInteractable.rewardType === 'door') {
       sound.doorOpen();
       activeInteractable.onSolve();
-      showToast(`🚪 ¡Puerta desbloqueada! (+${bonusCoins} 🪙)`);
+      showBigReward('🪙', `+${bonusCoins} MONEDAS`, '¡Puerta desbloqueada!', 'border-yellow-400');
     } else if (activeInteractable.rewardType === 'tool' && activeInteractable.rewardTool) {
       const tid = activeInteractable.rewardTool;
       unlockedTools.add(tid);
       equipTool(tid);
       healPlayer(1);
-      showToast(`🛠️ ¡${TOOL_DEFS[tid].icon} ${TOOL_DEFS[tid].name} + ${bonusCoins} 🪙!`);
+      showBigReward(TOOL_DEFS[tid].icon, TOOL_DEFS[tid].name.toUpperCase(), `+${bonusCoins} 🪙 y +1 ❤️`, 'border-emerald-400');
     } else {
       healPlayer(1);
       shields = Math.min(4, shields + 1);
-      showToast(`❤️🛡️ ¡Vida + Escudo + ${bonusCoins} 🪙!`);
+      showBigReward('🪙', `+${bonusCoins} MONEDAS`, '¡+1 ❤️ Vida y +1 🛡️ Escudo!', 'border-rose-400');
     }
 
     updateHUD();
@@ -1223,7 +1336,7 @@ function updateWorldLogic(dt) {
       data.crystals[c.crystalType] = (data.crystals[c.crystalType] || 0) + 1;
       db.save({ crystals: data.crystals });
       updateHUD();
-      showToast(`💎 ¡Cristal de Conocimiento + ${c.coins} 🪙!`);
+      showBigReward('💎', '+1 DIAMANTE CRISTAL', `+${c.coins} 🪙 Monedas extra`, 'border-cyan-400');
       robotSay('¡Encontraste un Cristal secreto! Tu poder matemático crece.');
     }
   }
@@ -1312,7 +1425,7 @@ function updateWorldLogic(dt) {
     crosshair.classList.add('bg-emerald-400', 'w-4', 'h-4');
     interactPrompt.classList.remove('hidden');
     interactPrompt.classList.add('flex');
-    interactText.textContent = `Presiona [E] · ${nearest.label}`;
+    interactText.textContent = `Haz Clic o [E] · ${nearest.label}`;
   } else {
     crosshair.classList.remove('bg-emerald-400', 'w-4', 'h-4');
     crosshair.classList.add('bg-white', 'w-3', 'h-3');
@@ -1332,7 +1445,7 @@ function updateWorldLogic(dt) {
 }
 
 function tryInteract() {
-  if (gameState !== 'PLAYING' || !world) return;
+  if (gameState !== 'PLAYING' || !world) return false;
   let nearest = null;
   let minDist = INTERACT_DISTANCE;
   for (const item of world.interactables) {
@@ -1343,7 +1456,7 @@ function tryInteract() {
       nearest = item;
     }
   }
-  if (!nearest) return;
+  if (!nearest) return false;
 
   if (nearest.kind === 'math_pedestal') {
     openKeypad(nearest);
@@ -1356,7 +1469,7 @@ function tryInteract() {
       nearest.markSolved();
       world.animatedDoors.push({ collider: nearest.doorCollider, targetY: nearest.targetY, speed: 5.5 });
       updateHUD();
-      showToast('🔓 ¡Sala Secreta abierta! Busca el Cristal');
+      showBigReward('🔓', '¡SALA SECRETA!', 'Busca el Cristal en lo alto', 'border-purple-400');
     } else {
       sound.error();
       const kName = nearest.requiredKey === 'gold' ? 'Llave Dorada (Sala Entrenamiento)' : 'Llave Azul (Puente Numérico o Tienda)';
@@ -1375,6 +1488,7 @@ function tryInteract() {
       showToast(`🔒 Equipa ${req.icon} ${req.name} para abrirlo`, 'bg-amber-600/95 border-amber-300');
     }
   }
+  return true;
 }
 
 function spawnConfetti() {
@@ -1632,8 +1746,11 @@ function setupEventListeners() {
 
   renderer.domElement.addEventListener('mousedown', (e) => {
     if (e.button === 0 && gameState === 'PLAYING') {
-      if (document.pointerLockElement !== renderer.domElement) controls.lock();
-      else performAttack();
+      if (document.pointerLockElement !== renderer.domElement) {
+        controls.lock();
+      } else if (!tryInteract()) {
+        performAttack();
+      }
     }
   });
 

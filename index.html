@@ -62,6 +62,14 @@
       100% { transform: scale(1); opacity: 1; }
     }
     .animate-pop { animation: popIn 0.2s cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+
+    @keyframes rewardBurst {
+      0% { transform: translate(-50%, -20px) scale(0.4); opacity: 0; }
+      25% { transform: translate(-50%, 0px) scale(1.15); opacity: 1; }
+      75% { transform: translate(-50%, -6px) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -28px) scale(0.9); opacity: 0; }
+    }
+    .animate-reward { animation: rewardBurst 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
 
   <script type="importmap">
@@ -162,6 +170,17 @@
 
     <div class="fixed inset-0 flex items-center justify-center pointer-events-none">
       <div id="crosshair" class="w-3 h-3 rounded-full bg-white border-2 border-slate-900 shadow-md transition-all duration-100"></div>
+    </div>
+
+    <!-- Animación Grande de Recompensa (Monedas / Diamantes / Llaves) -->
+    <div id="reward-burst" class="fixed top-28 left-1/2 -translate-x-1/2 pointer-events-none hidden z-30">
+      <div id="reward-burst-card" class="bg-slate-900/95 border-4 border-yellow-400 rounded-3xl px-7 py-4 shadow-2xl text-center flex items-center gap-4">
+        <span id="reward-burst-icon" class="text-5xl">🪙</span>
+        <div class="text-left">
+          <div id="reward-burst-title" class="text-2xl md:text-3xl font-extrabold text-yellow-300 leading-none">+25 MONEDAS</div>
+          <div id="reward-burst-sub" class="text-xs md:text-sm font-bold text-slate-200 mt-1">¡Excelente trabajo!</div>
+        </div>
+      </div>
     </div>
 
     <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 bg-emerald-600/95 border-2 border-emerald-300 text-white font-bold px-6 py-2.5 rounded-2xl shadow-2xl opacity-0 transition-opacity duration-300 text-center text-sm md:text-base">

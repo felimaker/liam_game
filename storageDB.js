@@ -45,6 +45,8 @@ const DEFAULT_SAVE = {
     div: 0
   },
   purchasedWeapons: ['sword'],
+  weaponLevels: { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1 },
+  unlockedAccessories: ['none', 'cape'],
   character: structuredClone(DEFAULT_CHARACTER),
   settings: structuredClone(DEFAULT_SETTINGS),
   totalProblemsSolved: 0,
