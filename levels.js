@@ -538,25 +538,31 @@ export function buildThemedWorld(scene, theme, puzzles) {
       });
     }
 
-    // Monstruos patrullando
-    if ([3, 4, 5, 6, 7, 9].includes(sec)) {
-      const mMesh = createMonsterMesh(theme.monsterColor);
+    // Animales y muñequitos enemigos en 4 niveles de agresividad
+    const enemySections = { 2: 1, 3: 1, 4: 2, 5: 2, 6: 3, 7: 3, 8: 4, 9: 4 };
+    if (enemySections[sec]) {
+      const agg = enemySections[sec];
+      const mMesh = createMonsterMesh(theme.monsterColor, agg);
       const mz = zMid - 2.5;
       mMesh.position.set(0, floorY, mz);
       scene.add(mMesh);
 
       monsters.push({
         mesh: mMesh,
+        aggression: agg, // 1: Rana, 2: Lobo, 3: Avispa, 4: Guardián Tirador
         baseX: 0,
+        baseZ: mz,
         z: mz,
         y: floorY,
-        range: 6.2,
-        speed: 2.2 + sec * 0.2,
+        range: 6.5,
+        speed: 2.2 + agg * 0.85,
         dir: sec % 2 === 0 ? 1 : -1,
-        hp: 2,
+        hp: agg === 1 ? 1 : agg === 4 ? 3 : 2,
         alive: true,
         frozenTimer: 0,
-        flashTimer: 0
+        flashTimer: 0,
+        shootCooldown: 1.5,
+        hopPhase: Math.random() * Math.PI * 2
       });
     }
   }

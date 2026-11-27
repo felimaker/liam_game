@@ -11,7 +11,8 @@ import {
   TOOL_DEFS,
   createBlockyCharacter,
   createFirstPersonArms,
-  createRobotCompanion
+  createRobotCompanion,
+  createMonsterMesh
 } from './character.js';
 
 /**
@@ -65,6 +66,7 @@ let sessionCoins = 25;
 const keysInventory = { blue: 0, gold: 0 };
 
 let invulnTimer = 0;
+let cameraShakeTimer = 0;
 let attackTimer = 0;
 let attackCooldown = 0;
 let unlockedTools = new Set();
@@ -72,6 +74,14 @@ let weaponLevels = { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1 };
 let unlockedAccessories = new Set(['none', 'cape']);
 let equippedTool = null;
 const projectiles = [];
+const enemyProjectiles = [];
+const fxParticles = [];
+
+// Geometrías compartidas para optimización
+const SHARED_BOLT_GEO = new THREE.BoxGeometry(0.2, 0.2, 0.38);
+const SHARED_SPEAR_GEO = new THREE.BoxGeometry(0.12, 0.12, 0.9);
+const SHARED_FX_GEO = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+const SHARED_ENEMY_BOLT_MAT = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
 const keys = { forward: false, backward: false, left: false, right: false };
 
@@ -92,6 +102,7 @@ let confettiParticles = [];
 const container = document.getElementById('game-container');
 const hud = document.getElementById('hud');
 const damageFlash = document.getElementById('damage-flash');
+const successFlash = document.getElementById('success-flash');
 const hudAvatarName = document.getElementById('hud-avatar-name');
 const hudWorldIcon = document.getElementById('hud-world-icon');
 const hudWorldName = document.getElementById('hud-world-name');
@@ -783,6 +794,8 @@ function clearWorld() {
   while (camera.children.length > 0) camera.remove(camera.children[0]);
   confettiParticles = [];
   projectiles.length = 0;
+  enemyProjectiles.length = 0;
+  fxParticles.length = 0;
 }
 
 function rebuildMenuPreview() {
@@ -935,6 +948,69 @@ function updateHeartsUI() {
   hudShields.textContent = `🛡️${shields}`;
 }
 
+function triggerSuccessFX(pos = playerPos) {
+  successFlash.classList.remove('opacity-0');
+  successFlash.classList.add('opacity-100');
+  setTimeout(() => {
+    successFlash.classList.remove('opacity-100');
+    successFlash.classList.add('opacity-0');
+  }, 220);
+
+  if (!scene) return;
+  const colors = [0x22c55e, 0xfacc15, 0x38bdf8];
+  for (let i = 0; i < 14; i++) {
+    const p = new THREE.Mesh(SHARED_FX_GEO, new THREE.MeshBasicMaterial({ color: colors[i % colors.length] }));
+    p.position.set(pos.x, pos.y + 1.0, pos.z);
+    p.userData = {
+      vx: (Math.random() - 0.5) * 6,
+      vy: 2.5 + Math.random() * 4,
+      vz: (Math.random() - 0.5) * 6,
+      life: 0.7
+    };
+    scene.add(p);
+    fxParticles.push(p);
+  }
+}
+
+function triggerErrorFX() {
+  cameraShakeTimer = 0.28;
+  damageFlash.classList.remove('opacity-0');
+  damageFlash.classList.add('opacity-100');
+  setTimeout(() => {
+    damageFlash.classList.remove('opacity-100');
+    damageFlash.classList.add('opacity-0');
+  }, 200);
+}
+
+function spawnAmbushEnemy() {
+  if (!world || !scene) return;
+  const agg = Math.random() < 0.5 ? 2 : 1;
+  const mMesh = createMonsterMesh(currentTheme.monsterColor, agg);
+  const spawnX = Math.max(-6, Math.min(6, playerPos.x + (Math.random() - 0.5) * 4));
+  const spawnZ = playerPos.z - 5.5;
+  mMesh.position.set(spawnX, playerPos.y, spawnZ);
+  scene.add(mMesh);
+
+  world.monsters.push({
+    mesh: mMesh,
+    aggression: agg,
+    baseX: spawnX,
+    baseZ: spawnZ,
+    z: spawnZ,
+    y: playerPos.y,
+    range: 5.5,
+    speed: 2.4 + agg * 0.85,
+    dir: 1,
+    hp: agg,
+    alive: true,
+    frozenTimer: 0,
+    flashTimer: 0,
+    shootCooldown: 1.5,
+    hopPhase: 0
+  });
+  robotSay('⚠️ ¡Un enemigo apareció por el error! ¡Elimínalo con tu arma!');
+}
+
 function damagePlayer(amount = 1, reason = '¡Cuidado!') {
   if (invulnTimer > 0 && reason === 'monster') return;
 
@@ -942,6 +1018,7 @@ function damagePlayer(amount = 1, reason = '¡Cuidado!') {
     shields--;
     updateHeartsUI();
     sound.beep();
+    triggerErrorFX();
     if (reason === 'monster') invulnTimer = 1.2;
     showToast(`🛡️ ¡Tu escudo te protegió! (${reason})`, 'bg-sky-600/95 border-sky-300');
     return;
@@ -950,13 +1027,7 @@ function damagePlayer(amount = 1, reason = '¡Cuidado!') {
   hearts = Math.max(0, hearts - amount);
   updateHeartsUI();
   sound.hurt();
-
-  damageFlash.classList.remove('opacity-0');
-  damageFlash.classList.add('opacity-100');
-  setTimeout(() => {
-    damageFlash.classList.remove('opacity-100');
-    damageFlash.classList.add('opacity-0');
-  }, 180);
+  triggerErrorFX();
 
   if (reason === 'monster') invulnTimer = 1.2;
 
@@ -1014,7 +1085,7 @@ function performAttack() {
     const isSpear = equippedTool === 'spear';
     const isFreeze = equippedTool === 'freezer';
     const projMesh = new THREE.Mesh(
-      isSpear ? new THREE.BoxGeometry(0.12, 0.12, 0.9) : new THREE.BoxGeometry(0.2, 0.2, 0.38),
+      isSpear ? SHARED_SPEAR_GEO : SHARED_BOLT_GEO,
       new THREE.MeshBasicMaterial({ color: isFreeze ? 0xbae6fd : isSpear ? 0xf43f5e : 0x22d3ee })
     );
     const spawnOrigin = playerPos.clone().add(new THREE.Vector3(0, 1.35, 0)).addScaledVector(dir, 0.7);
@@ -1044,12 +1115,13 @@ function hitMonster(m, dmg, freeze = false) {
   sound.monsterHit();
   if (m.hp <= 0) {
     m.alive = false;
+    triggerSuccessFX(m.mesh.position);
     scene.remove(m.mesh);
     monstersDefeated++;
     sessionCoins += 10;
     runCoinsEarned += 10;
     updateHUD();
-    showToast('👾 ¡Monstruo derrotado! (+10 🪙)', 'bg-amber-600/95 border-amber-300');
+    showToast('👾 ¡Enemigo eliminado! (+10 🪙)', 'bg-amber-600/95 border-amber-300');
   }
 }
 
@@ -1155,6 +1227,7 @@ function submitKeypadAnswer() {
     }
 
     updateHUD();
+    triggerSuccessFX();
     closeKeypad({ relock: true });
   } else {
     keypadAttempts++;
@@ -1170,6 +1243,7 @@ function submitKeypadAnswer() {
       keypadHintBox.textContent = `🤖 Bit-Bot: ${activeKeypadConfig.puzzle.hint}`;
       keypadHintBox.classList.remove('hidden');
     }
+    spawnAmbushEnemy();
     damagePlayer(1, '¡Intenta de nuevo!');
   }
 }
@@ -1311,6 +1385,12 @@ function updatePhysics(dt) {
     camera.position.copy(camTarget);
   }
 
+  if (cameraShakeTimer > 0) {
+    cameraShakeTimer -= dt;
+    camera.position.x += (Math.random() - 0.5) * 0.22;
+    camera.position.y += (Math.random() - 0.5) * 0.22;
+  }
+
   if (playerPos.y < -6.5) {
     fallsCount++;
     respawnAtCheckpoint();
@@ -1356,13 +1436,63 @@ function updateWorldLogic(dt) {
     p.rotation.z += dt * 1.4;
   }
 
-  // Monstruos
+  // Partículas FX de éxito
+  for (let i = fxParticles.length - 1; i >= 0; i--) {
+    const fp = fxParticles[i];
+    fp.userData.life -= dt;
+    fp.userData.vy -= 12 * dt;
+    fp.position.x += fp.userData.vx * dt;
+    fp.position.y += fp.userData.vy * dt;
+    fp.position.z += fp.userData.vz * dt;
+    fp.scale.setScalar(Math.max(0.01, fp.userData.life * 1.4));
+    if (fp.userData.life <= 0) {
+      scene.remove(fp);
+      fxParticles.splice(i, 1);
+    }
+  }
+
+  // IA de 4 niveles de agresividad para animales y muñequitos enemigos
   for (const m of world.monsters) {
     if (!m.alive) continue;
+    const agg = m.aggression || 1;
+    const dx = playerPos.x - m.mesh.position.x;
+    const dz = playerPos.z - m.mesh.position.z;
+    const distToPlayer = Math.hypot(dx, dz);
+    const sameLevel = Math.abs(playerPos.y - m.y) < 3.2;
+
     if (m.frozenTimer > 0) {
       m.frozenTimer -= dt;
+    } else if (sameLevel && distToPlayer < (5 + agg * 3)) {
+      // Persecución activa según agresividad
+      const nx = dx / Math.max(0.01, distToPlayer);
+      const nz = dz / Math.max(0.01, distToPlayer);
+      const chaseSpeed = m.speed * (agg === 3 ? 1.25 : 1.0);
+      m.mesh.position.x += nx * chaseSpeed * dt;
+      m.mesh.position.z += nz * chaseSpeed * dt;
+      m.mesh.rotation.y = Math.atan2(nx, nz);
+
+      // Nivel 1 (Rana) y Nivel 3 (Avispa) saltan/zigzaguean al atacar
+      if (agg === 1 || agg === 3) {
+        m.hopPhase = (m.hopPhase || 0) + dt * (agg === 3 ? 10 : 7);
+        m.mesh.position.y = m.y + Math.abs(Math.sin(m.hopPhase)) * (agg === 3 ? 0.9 : 0.65);
+      }
+
+      // Nivel 4 (Guardián Tirador) dispara proyectiles de energía roja
+      if (agg === 4) {
+        m.shootCooldown = (m.shootCooldown || 0) - dt;
+        if (m.shootCooldown <= 0 && distToPlayer < 16) {
+          m.shootCooldown = 2.2;
+          const bolt = new THREE.Mesh(SHARED_BOLT_GEO, SHARED_ENEMY_BOLT_MAT);
+          bolt.position.set(m.mesh.position.x, m.y + 1.0, m.mesh.position.z);
+          const dirToP = new THREE.Vector3(dx, (playerPos.y + 1.0) - (m.y + 1.0), dz).normalize();
+          scene.add(bolt);
+          enemyProjectiles.push({ mesh: bolt, vel: dirToP.multiplyScalar(13), life: 2.0 });
+        }
+      }
     } else {
-      m.mesh.position.x += m.dir * m.speed * dt;
+      // Patrulla en su zona
+      m.mesh.position.y = m.y;
+      m.mesh.position.x += m.dir * m.speed * 0.7 * dt;
       if (m.mesh.position.x > m.baseX + m.range) m.dir = -1;
       if (m.mesh.position.x < m.baseX - m.range) m.dir = 1;
       m.mesh.rotation.y = m.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1370,15 +1500,30 @@ function updateWorldLogic(dt) {
 
     if (m.flashTimer > 0) {
       m.flashTimer -= dt;
-      m.mesh.scale.setScalar(1.12);
+      m.mesh.scale.setScalar(1.15);
     } else {
       m.mesh.scale.setScalar(1.0);
     }
 
-    const dist = Math.hypot(playerPos.x - m.mesh.position.x, playerPos.z - m.mesh.position.z);
-    if (dist < 1.15 && Math.abs(playerPos.y - m.y) < 1.4 && m.frozenTimer <= 0) {
+    if (distToPlayer < 1.25 && Math.abs(playerPos.y - m.y) < 1.6 && m.frozenTimer <= 0) {
       playerVel.z = 5.5;
       damagePlayer(1, 'monster');
+    }
+  }
+
+  // Proyectiles enemigos
+  for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+    const ep = enemyProjectiles[i];
+    ep.life -= dt;
+    ep.mesh.position.addScaledVector(ep.vel, dt);
+    const dPlayer = ep.mesh.position.distanceTo(new THREE.Vector3(playerPos.x, playerPos.y + 1.0, playerPos.z));
+    if (dPlayer < 0.95) {
+      scene.remove(ep.mesh);
+      enemyProjectiles.splice(i, 1);
+      damagePlayer(1, 'monster');
+    } else if (ep.life <= 0) {
+      scene.remove(ep.mesh);
+      enemyProjectiles.splice(i, 1);
     }
   }
 

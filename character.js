@@ -431,33 +431,92 @@ export function createPortalMesh(hexColor = 0xa855f7) {
   return group;
 }
 
-export function createMonsterMesh(colorHex = '#dc2626') {
+/**
+ * Crea 4 tipos de animales/muñequitos enemigos con 4 niveles de agresividad:
+ *  - Nivel 1 (Baja): Rana/Slime Saltarina
+ *  - Nivel 2 (Media): Lobo/Zorro Cazador
+ *  - Nivel 3 (Alta): Águila/Avispa Emboscadora
+ *  - Nivel 4 (Extrema): Guardián Tirador (dispara energía)
+ */
+export function createMonsterMesh(colorHex = '#dc2626', aggressionLevel = 1) {
   const group = new THREE.Group();
+  const levelColors = {
+    1: '#22c55e', // Verde vibrante (Rana)
+    2: '#f97316', // Naranja cazador (Lobo)
+    3: '#eab308', // Amarillo alerta (Avispa/Águila)
+    4: '#ef4444'  // Rojo intenso (Guardián Tirador)
+  };
+  const mainColor = levelColors[aggressionLevel] || colorHex;
+
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    roughness: 0.45,
-    emissive: colorHex,
-    emissiveIntensity: 0.18
+    color: mainColor,
+    roughness: 0.42,
+    emissive: mainColor,
+    emissiveIntensity: 0.2
   });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: aggressionLevel >= 3 ? 0xffffff : 0xfef08a });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.25, 1.15), bodyMat);
-  body.position.y = 0.65;
-  body.castShadow = true;
-  group.add(body);
-
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.08), eyeMat);
-  eyeL.position.set(-0.26, 0.85, 0.58);
-  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.08), eyeMat);
-  eyeR.position.set(0.26, 0.85, 0.58);
-  group.add(eyeL, eyeR);
-
-  const hornMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-  const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 0.16), hornMat);
-  hornL.position.set(-0.35, 1.4, 0);
-  const hornR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 0.16), hornMat);
-  hornR.position.set(0.35, 1.4, 0);
-  group.add(hornL, hornR);
+  if (aggressionLevel === 1) {
+    // Nivel 1: Rana/Slime Saltarina
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), bodyMat);
+    body.position.y = 0.45;
+    body.castShadow = true;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.14), eyeMat);
+    eyeL.position.set(-0.28, 0.92, 0.35);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.14), eyeMat);
+    eyeR.position.set(0.28, 0.92, 0.35);
+    group.add(body, eyeL, eyeR);
+  } else if (aggressionLevel === 2) {
+    // Nivel 2: Lobo/Zorro Cazador (cuerpo alargado + orejas)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.75, 1.35), bodyMat);
+    body.position.y = 0.55;
+    body.castShadow = true;
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), darkMat);
+    snout.position.set(0, 0.55, 0.75);
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, 0.18), darkMat);
+    earL.position.set(-0.28, 1.05, 0.35);
+    const earR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, 0.18), darkMat);
+    earR.position.set(0.28, 1.05, 0.35);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), eyeMat);
+    eyeL.position.set(-0.22, 0.72, 0.68);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), eyeMat);
+    eyeR.position.set(0.22, 0.72, 0.68);
+    group.add(body, snout, earL, earR, eyeL, eyeR);
+  } else if (aggressionLevel === 3) {
+    // Nivel 3: Avispa/Águila Emboscadora (alas + aguijón)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 1.1), bodyMat);
+    body.position.y = 1.1;
+    body.castShadow = true;
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75 });
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.45), wingMat);
+    wingL.position.set(-0.78, 1.35, 0);
+    wingL.rotation.z = 0.25;
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.45), wingMat);
+    wingR.position.set(0.78, 1.35, 0);
+    wingR.rotation.z = -0.25;
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.08), eyeMat);
+    eyeL.position.set(-0.22, 1.2, 0.56);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.08), eyeMat);
+    eyeR.position.set(0.22, 1.2, 0.56);
+    group.add(body, wingL, wingR, eyeL, eyeR);
+  } else {
+    // Nivel 4: Guardián Tirador (muñequito armado con cañón frontal)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.4, 1.0), bodyMat);
+    body.position.y = 0.75;
+    body.castShadow = true;
+    const cannon = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.65), darkMat);
+    cannon.position.set(0, 0.8, 0.65);
+    const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.18), darkMat);
+    hornL.position.set(-0.38, 1.6, 0);
+    const hornR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.38, 0.18), darkMat);
+    hornR.position.set(0.38, 1.6, 0);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), eyeMat);
+    eyeL.position.set(-0.25, 1.15, 0.52);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), eyeMat);
+    eyeR.position.set(0.25, 1.15, 0.52);
+    group.add(body, cannon, hornL, hornR, eyeL, eyeR);
+  }
 
   return group;
 }

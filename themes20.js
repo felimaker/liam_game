@@ -17,8 +17,8 @@ export const WORLD_THEMES = [
     difficultyKey: 'grado1_facil',
     ops: ['add', 'sub'],
     skyTop: '#0284c7', skyBottom: '#bae6fd', fogColor: 0x7dd3fc,
-    floorColor: '#22c55e', wallColor: '#15803d', accentColor: '#facc15',
-    doorColor: '#0ea5e9', monsterColor: '#84cc16', hazardColor: '#ef4444'
+    floorColor: '#22c55e', wallColor: '#78350f', accentColor: '#facc15',
+    doorColor: '#2563eb', monsterColor: '#84cc16', hazardColor: '#ef4444'
   },
   {
     id: 2,
@@ -107,8 +107,8 @@ export const WORLD_THEMES = [
     difficultyKey: 'grado2_reto',
     ops: ['add', 'mult', 'missing'],
     skyTop: '#064e3b', skyBottom: '#6ee7b7', fogColor: 0x34d399,
-    floorColor: '#10b981', wallColor: '#065f46', accentColor: '#f472b6',
-    doorColor: '#a855f7', monsterColor: '#c084fc', hazardColor: '#ef4444'
+    floorColor: '#22c55e', wallColor: '#1e40af', accentColor: '#f472b6',
+    doorColor: '#f59e0b', monsterColor: '#c084fc', hazardColor: '#ef4444'
   },
   {
     id: 8,
@@ -151,9 +151,9 @@ export const WORLD_THEMES = [
     bossIcon: '👾',
     difficultyKey: 'grado4_medio',
     ops: ['mult', 'div', 'missing'],
-    skyTop: '#020617', skyBottom: '#1e1b4b', fogColor: 0x0f172a,
-    floorColor: '#e2e8f0', wallColor: '#475569', accentColor: '#38bdf8',
-    doorColor: '#22c55e', monsterColor: '#a855f7', hazardColor: '#ef4444'
+    skyTop: '#020617', skyBottom: '#1e3a8a', fogColor: 0x0f172a,
+    floorColor: '#cbd5e1', wallColor: '#1e3a8a', accentColor: '#38bdf8',
+    doorColor: '#facc15', monsterColor: '#f43f5e', hazardColor: '#ef4444'
   },
   {
     id: 11,
