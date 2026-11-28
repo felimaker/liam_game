@@ -7,6 +7,9 @@
 
 **LIAM ONE** es un videojuego educativo web en **3D** de obstáculos, plataformas, combate y salas de escape con estética de bloques. Diseñado para estudiantes de **6 a 17 años**, combina aventura en 3D con práctica adaptativa de **sumas, restas, multiplicaciones, divisiones, lógica, porcentajes, potencias y ecuaciones**.
 
+### 🌐 Jugar en Línea
+👉 **[Jugar LIAM ONE Online](https://felimaker.com/apps/liam-one-online/index.html)** (`https://felimaker.com/apps/liam-one-online/index.html`)
+
 ---
 
 ## 📸 Capturas de Pantalla
