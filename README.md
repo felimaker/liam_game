@@ -1,11 +1,14 @@
 # 🎮 LIAM ONE: 20 Reinos Matemáticos
 
+[![Jugar Online](https://img.shields.io/badge/Jugar%20Online-felimaker.com-22c55e?style=for-the-badge)](https://felimaker.com/apps/liam-one-online/index.html)
 ![Three.js](https://img.shields.io/badge/Three.js-0.169.0-black?logo=three.js)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B%20Modules-f7df1e?logo=javascript&logoColor=black)
 ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-CDN-38bdf8?logo=tailwindcss)
 ![Edades](https://img.shields.io/badge/Edades-6%20a%2017%20a%C3%B1os-22c55e)
 
 **LIAM ONE** es un videojuego educativo web en **3D** de obstáculos, plataformas, combate y salas de escape con estética de bloques. Diseñado para estudiantes de **6 a 17 años**, combina aventura en 3D con práctica adaptativa de **sumas, restas, multiplicaciones, divisiones, lógica, porcentajes, potencias y ecuaciones**.
+
+🌐 **Juega ahora en línea:** [https://felimaker.com/apps/liam-one-online/index.html](https://felimaker.com/apps/liam-one-online/index.html)
 
 ### 🌐 Jugar en Línea
 👉 **[Jugar LIAM ONE Online](https://felimaker.com/apps/liam-one-online/index.html)** (`https://felimaker.com/apps/liam-one-online/index.html`)
