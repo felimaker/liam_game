@@ -294,7 +294,7 @@
 
   <!-- MODAL DE CONFIGURACIONES -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-    <div class="max-w-md w-full bg-slate-900 border-4 border-slate-600 rounded-3xl p-6 shadow-2xl animate-pop">
+    <div class="max-w-md w-full max-h-[90vh] overflow-y-auto bg-slate-900 border-4 border-slate-600 rounded-3xl p-6 shadow-2xl animate-pop">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-2xl font-extrabold text-sky-300">⚙️ Configuraciones</h2>
         <button id="btn-close-settings" class="bg-slate-800 hover:bg-slate-700 px-3 py-1 rounded-xl font-bold cursor-pointer">✕</button>
@@ -325,6 +325,14 @@
           <button id="toggle-sound" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">ACTIVADO</button>
         </div>
 
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3 flex items-center justify-between">
+          <div>
+            <div class="font-bold">🎵 Música de Fondo</div>
+            <div class="text-xs text-slate-400">Melodía libre de derechos</div>
+          </div>
+          <button id="toggle-music" class="arcade-btn btn-green px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer">ACTIVADA</button>
+        </div>
+
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
           <div class="font-bold mb-2">🎓 Rango de Edad (6 a 17 años)</div>
           <div class="grid grid-cols-4 gap-1.5 text-xs">
@@ -342,6 +350,14 @@
             <button data-tsize="grande" class="tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer">Grande</button>
             <button data-tsize="extra" class="tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer">Extra Grande</button>
           </div>
+        </div>
+
+        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-bold text-sky-300">⌨️ Configurar Teclas</span>
+            <button id="btn-reset-keybinds" class="text-[11px] bg-slate-700 hover:bg-slate-600 px-2.5 py-0.5 rounded-lg font-bold cursor-pointer">Restaurar</button>
+          </div>
+          <div id="keybinds-list" class="space-y-1.5 text-xs"></div>
         </div>
       </div>
     </div>
@@ -472,7 +488,7 @@
       <div class="flex flex-col gap-3">
         <button id="btn-resume" class="arcade-btn btn-green py-3 rounded-2xl font-bold text-xl border border-emerald-300 cursor-pointer">▶ Continuar</button>
         <button id="btn-pause-settings" class="arcade-btn btn-slate py-2.5 rounded-2xl font-bold text-base border border-slate-500 cursor-pointer">⚙️ Configuraciones</button>
-        <button id="btn-respawn-pause" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-lg border border-blue-300 cursor-pointer">🔄 Ir al Checkpoint (R)</button>
+        <button id="btn-respawn-pause" class="arcade-btn btn-blue py-3 rounded-2xl font-bold text-lg border border-blue-300 cursor-pointer">🔄 Ir al Checkpoint (T)</button>
         <button id="btn-quit" class="arcade-btn btn-red py-3 rounded-2xl font-bold text-lg border border-red-300 cursor-pointer">🏠 Menú Principal</button>
       </div>
     </div>

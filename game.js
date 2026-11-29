@@ -97,6 +97,7 @@ let activeInteractable = null;
 let keypadInput = '';
 let keypadAttempts = 0;
 let confettiParticles = [];
+let listeningKeybind = null;
 
 // DOM
 const container = document.getElementById('game-container');
@@ -334,6 +335,11 @@ function robotSay(msg) {
 // ============================================================================
 // CONFIGURACIONES Y TIENDA MATEMÁTICA
 // ============================================================================
+function formatKeyLabel(code) {
+  if (!code) return '?';
+  return code.replace('Key', '').replace('Digit', '');
+}
+
 function renderSettingsModal() {
   const btnMini = document.getElementById('toggle-minimap');
   btnMini.textContent = settingsConfig.showMinimap ? 'ACTIVADO' : 'OCULTO';
@@ -347,6 +353,10 @@ function renderSettingsModal() {
   btnSnd.textContent = sound.muted ? 'SILENCIO' : 'ACTIVADO';
   btnSnd.className = `arcade-btn ${sound.muted ? 'btn-red' : 'btn-green'} px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer`;
 
+  const btnMus = document.getElementById('toggle-music');
+  btnMus.textContent = settingsConfig.musicEnabled !== false ? 'ACTIVADA' : 'APAGADA';
+  btnMus.className = `arcade-btn ${settingsConfig.musicEnabled !== false ? 'btn-green' : 'btn-red'} px-4 py-1.5 rounded-xl font-bold text-xs cursor-pointer`;
+
   document.querySelectorAll('.age-btn').forEach((b) => {
     const active = b.dataset.age === settingsConfig.ageGroup;
     b.className = `age-btn py-2 rounded-xl border-2 font-bold cursor-pointer ${
@@ -359,6 +369,35 @@ function renderSettingsModal() {
     b.className = `tsize-btn py-2 rounded-xl border-2 font-bold cursor-pointer ${
       active ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200' : 'border-slate-700 bg-slate-900 text-slate-300'
     }`;
+  });
+
+  // Panel de teclas personalizables
+  const kb = settingsConfig.keybinds || DEFAULT_SETTINGS.keybinds;
+  const kbDefs = [
+    { key: 'interact', label: 'Interactuar (Sumas / Cajas)' },
+    { key: 'respawn',  label: 'Volver al Checkpoint' },
+    { key: 'camera',   label: 'Cambiar Vista (1ra/3ra)' },
+    { key: 'shop',     label: 'Abrir Tienda' },
+    { key: 'attack',   label: 'Atacar (Tecla extra)' }
+  ];
+  const kbList = document.getElementById('keybinds-list');
+  kbList.innerHTML = '';
+  kbDefs.forEach((d) => {
+    const isListening = listeningKeybind === d.key;
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5';
+    row.innerHTML = `
+      <span class="font-semibold text-slate-200">${d.label}</span>
+      <button class="kb-btn px-3 py-1 rounded-lg font-extrabold border cursor-pointer ${
+        isListening ? 'bg-amber-500 text-slate-950 border-amber-300 animate-pulse' : 'bg-slate-800 text-sky-300 border-slate-600 hover:border-sky-400'
+      }">${isListening ? 'Pulsa tecla...' : formatKeyLabel(kb[d.key])}</button>
+    `;
+    row.querySelector('.kb-btn').addEventListener('click', () => {
+      sound.beep();
+      listeningKeybind = d.key;
+      renderSettingsModal();
+    });
+    kbList.appendChild(row);
   });
 }
 
@@ -879,6 +918,8 @@ function startWorld(worldId) {
 
   gameState = 'PLAYING';
   controls.lock();
+  sound.setMusicEnabled(settingsConfig.musicEnabled !== false);
+  sound.startMusic();
   robotSay(currentTheme.story);
 }
 
@@ -1141,6 +1182,7 @@ function setupPointerLockEvents() {
 function pauseGame() {
   if (gameState !== 'PLAYING') return;
   gameState = 'PAUSED';
+  sound.stopMusic();
   interactPrompt.classList.add('hidden');
   pauseScreen.classList.remove('hidden');
   pauseScreen.classList.add('flex');
@@ -1152,6 +1194,7 @@ function resumeGame() {
   pauseScreen.classList.add('hidden');
   pauseScreen.classList.remove('flex');
   gameState = 'PLAYING';
+  sound.startMusic();
   controls.lock();
 }
 
@@ -1581,7 +1624,8 @@ function updateWorldLogic(dt) {
     crosshair.classList.add('bg-emerald-400', 'w-4', 'h-4');
     interactPrompt.classList.remove('hidden');
     interactPrompt.classList.add('flex');
-    interactText.textContent = `Haz Clic o [E] · ${nearest.label}`;
+    const ikey = formatKeyLabel(settingsConfig.keybinds?.interact || 'KeyF');
+    interactText.textContent = `Presiona [${ikey}] · ${nearest.label}`;
   } else {
     crosshair.classList.remove('bg-emerald-400', 'w-4', 'h-4');
     crosshair.classList.add('bg-white', 'w-3', 'h-3');
@@ -1665,6 +1709,7 @@ function spawnConfetti() {
 async function triggerVictory() {
   if (gameState === 'VICTORY') return;
   gameState = 'VICTORY';
+  sound.stopMusic();
   sound.victory();
   spawnConfetti();
 
@@ -1770,6 +1815,20 @@ function setupEventListeners() {
   });
   document.getElementById('toggle-sound').addEventListener('click', () => {
     sound.toggleMute();
+    renderSettingsModal();
+  });
+  document.getElementById('toggle-music').addEventListener('click', () => {
+    settingsConfig.musicEnabled = !(settingsConfig.musicEnabled !== false);
+    sound.setMusicEnabled(settingsConfig.musicEnabled);
+    db.save({ settings: settingsConfig });
+    sound.beep();
+    renderSettingsModal();
+  });
+  document.getElementById('btn-reset-keybinds').addEventListener('click', () => {
+    settingsConfig.keybinds = { ...DEFAULT_SETTINGS.keybinds };
+    listeningKeybind = null;
+    db.save({ settings: settingsConfig });
+    sound.beep();
     renderSettingsModal();
   });
   document.querySelectorAll('.age-btn').forEach((b) => {
@@ -1913,13 +1972,27 @@ function setupEventListeners() {
     if (e.button === 0 && gameState === 'PLAYING') {
       if (document.pointerLockElement !== renderer.domElement) {
         controls.lock();
-      } else if (!tryInteract()) {
+      } else {
         performAttack();
       }
     }
   });
 
   window.addEventListener('keydown', (e) => {
+    // Capturar tecla personalizada en Configuraciones
+    if (listeningKeybind) {
+      e.preventDefault();
+      if (e.code !== 'Escape') {
+        if (!settingsConfig.keybinds) settingsConfig.keybinds = { ...DEFAULT_SETTINGS.keybinds };
+        settingsConfig.keybinds[listeningKeybind] = e.code;
+        db.save({ settings: settingsConfig });
+        sound.beep();
+      }
+      listeningKeybind = null;
+      renderSettingsModal();
+      return;
+    }
+
     if (gameState === 'KEYPAD') {
       if (e.key >= '0' && e.key <= '9' && keypadInput.length < 4) {
         sound.beep();
@@ -1941,6 +2014,30 @@ function setupEventListeners() {
 
     if (gameState !== 'PLAYING') return;
 
+    const kb = settingsConfig.keybinds || DEFAULT_SETTINGS.keybinds;
+
+    if (e.code === kb.interact) {
+      tryInteract();
+      return;
+    }
+    if (e.code === kb.respawn) {
+      respawnAtCheckpoint();
+      showToast('🔄 Regresaste al Checkpoint', 'bg-sky-600/95 border-sky-300');
+      return;
+    }
+    if (e.code === kb.camera) {
+      toggleCameraMode();
+      return;
+    }
+    if (e.code === kb.shop) {
+      openShop();
+      return;
+    }
+    if (e.code === kb.attack) {
+      performAttack();
+      return;
+    }
+
     switch (e.code) {
       case 'KeyW': case 'ArrowUp': keys.forward = true; break;
       case 'KeyS': case 'ArrowDown': keys.backward = true; break;
@@ -1952,14 +2049,6 @@ function setupEventListeners() {
           onGround = false;
           sound.jump();
         }
-        break;
-      case 'KeyE': tryInteract(); break;
-      case 'KeyF': performAttack(); break;
-      case 'KeyV': toggleCameraMode(); break;
-      case 'KeyB': openShop(); break;
-      case 'KeyR':
-        respawnAtCheckpoint();
-        showToast('🔄 Regresaste al Checkpoint', 'bg-sky-600/95 border-sky-300');
         break;
       case 'Digit1': equipTool(TOOL_ORDER[0]); break;
       case 'Digit2': equipTool(TOOL_ORDER[1]); break;

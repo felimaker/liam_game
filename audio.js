@@ -7,6 +7,9 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.musicEnabled = true;
+    this._musicTimer = null;
+    this._musicStep = 0;
   }
 
   init() {
@@ -21,7 +24,53 @@ class SoundEngine {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.muted) this.stopMusic();
     return this.muted;
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = enabled;
+    if (!enabled) this.stopMusic();
+  }
+
+  /**
+   * Música procedural 100% libre de derechos y sin archivos externos.
+   * Melodía alegre estilo aventura en Do mayor pentatónica.
+   */
+  startMusic() {
+    if (this.muted || !this.musicEnabled || this._musicTimer) return;
+    this.init();
+
+    const melody = [
+      523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+      523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0
+    ];
+    const bass = [
+      130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0,
+      130.81, 0, 164.81, 0, 196.00, 0, 130.81, 0
+    ];
+
+    this._musicTimer = setInterval(() => {
+      if (this.muted || !this.musicEnabled || !this.ctx) return;
+      const idx = this._musicStep % melody.length;
+      const note = melody[idx];
+      const bassNote = bass[idx];
+
+      if (note > 0) {
+        this._playTone({ freq: note, duration: 0.2, type: 'triangle', volume: 0.045 });
+      }
+      if (bassNote > 0) {
+        this._playTone({ freq: bassNote, duration: 0.24, type: 'sine', volume: 0.05 });
+      }
+      this._musicStep++;
+    }, 240);
+  }
+
+  stopMusic() {
+    if (this._musicTimer) {
+      clearInterval(this._musicTimer);
+      this._musicTimer = null;
+    }
   }
 
   _playTone({ freq, endFreq = null, duration = 0.15, type = 'sine', volume = 0.2, delay = 0 }) {

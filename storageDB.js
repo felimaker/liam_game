@@ -30,8 +30,16 @@ export const DEFAULT_CHARACTER = {
 export const DEFAULT_SETTINGS = {
   showMinimap: true,
   adaptiveDifficulty: true,
-  ageGroup: '6-8', // '6-8' | '9-11' | '12-14' | '15-17'
-  textSize: 'grande' // 'normal' | 'grande' | 'extra'
+  musicEnabled: true,
+  ageGroup: '6-8',   // '6-8' | '9-11' | '12-14' | '15-17'
+  textSize: 'grande', // 'normal' | 'grande' | 'extra'
+  keybinds: {
+    interact: 'KeyF',
+    respawn: 'KeyT',
+    camera: 'KeyV',
+    shop: 'KeyB',
+    attack: 'KeyE'
+  }
 };
 
 const DEFAULT_SAVE = {
@@ -95,7 +103,11 @@ class LiteDatabase {
           ...DEFAULT_SAVE,
           ...saved,
           crystals: { ...DEFAULT_SAVE.crystals, ...(saved.crystals || {}) },
-          settings: { ...DEFAULT_SETTINGS, ...(saved.settings || {}) },
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(saved.settings || {}),
+            keybinds: { ...DEFAULT_SETTINGS.keybinds, ...(saved.settings?.keybinds || {}) }
+          },
           character: normalizeCharacter(saved.character)
         };
       } else {
@@ -110,7 +122,11 @@ class LiteDatabase {
           ...DEFAULT_SAVE,
           ...parsed,
           crystals: { ...DEFAULT_SAVE.crystals, ...(parsed.crystals || {}) },
-          settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(parsed.settings || {}),
+            keybinds: { ...DEFAULT_SETTINGS.keybinds, ...(parsed.settings?.keybinds || {}) }
+          },
           character: normalizeCharacter(parsed.character)
         };
       } catch {
