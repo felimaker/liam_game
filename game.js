@@ -11,7 +11,6 @@ import {
   TOOL_DEFS,
   createBlockyCharacter,
   createFirstPersonArms,
-  createRobotCompanion,
   createMonsterMesh
 } from './character.js';
 
@@ -30,7 +29,7 @@ const INTERACT_DISTANCE = 3.8;
 const TOTAL_PROBLEMS_PER_WORLD = 21;
 const MAX_STAT_POINTS = 8;
 
-const TOOL_ORDER = ['sword', 'pistol', 'spear', 'freezer', 'pickaxe'];
+const TOOL_ORDER = ['sword', 'metralleta', 'bazooka', 'freezer', 'pickaxe'];
 
 let gameState = 'MENU';
 let currentWorldId = 1;
@@ -59,6 +58,7 @@ let moveSpeed = 9.0;
 let jumpSpeed = 11.8;
 let weaponDamageBonus = 0;
 
+let lives = 3;
 let hearts = 5;
 let shields = 1;
 let runCoinsEarned = 0;
@@ -70,7 +70,7 @@ let cameraShakeTimer = 0;
 let attackTimer = 0;
 let attackCooldown = 0;
 let unlockedTools = new Set();
-let weaponLevels = { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1 };
+let weaponLevels = { sword: 1, metralleta: 1, bazooka: 1, freezer: 1, pickaxe: 1 };
 let unlockedAccessories = new Set(['none', 'cape']);
 let equippedTool = null;
 const projectiles = [];
@@ -113,6 +113,7 @@ const hudKeys = document.getElementById('hud-keys');
 const hudProblems = document.getElementById('hud-problems');
 const hudTimer = document.getElementById('hud-timer');
 const hudHearts = document.getElementById('hud-hearts');
+const hudLives = document.getElementById('hud-lives');
 const hudShields = document.getElementById('hud-shields');
 const minimapWrapper = document.getElementById('minimap-wrapper');
 const minimapCanvas = document.getElementById('minimap-canvas');
@@ -142,6 +143,7 @@ const minigameContainer = document.getElementById('minigame-container');
 const studioModal = document.getElementById('character-studio-modal');
 const worldMapModal = document.getElementById('world-map-modal');
 const pauseScreen = document.getElementById('pause-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
 const victoryScreen = document.getElementById('victory-screen');
 const keypadModal = document.getElementById('keypad-modal');
 const keypadBox = document.getElementById('keypad-box');
@@ -281,14 +283,6 @@ function drawMinimap() {
     minimapCtx.fillStyle = m.frozenTimer > 0 ? '#7dd3fc' : '#ef4444';
     minimapCtx.beginPath();
     minimapCtx.arc(mx, my, 3.5, 0, Math.PI * 2);
-    minimapCtx.fill();
-  }
-
-  // Compañero Robot
-  if (robotMesh) {
-    minimapCtx.fillStyle = '#38bdf8';
-    minimapCtx.beginPath();
-    minimapCtx.arc(toMapX(robotMesh.position.x), toMapY(robotMesh.position.z), 3, 0, Math.PI * 2);
     minimapCtx.fill();
   }
 
@@ -433,7 +427,7 @@ function renderShopModal() {
 
   const shopEntries = [
     // Armas comprables o mejorables
-    ...['sword', 'pistol', 'spear', 'freezer', 'pickaxe'].map((wid) => {
+    ...['sword', 'metralleta', 'bazooka', 'freezer', 'pickaxe'].map((wid) => {
       const def = TOOL_DEFS[wid];
       const owned = unlockedTools.has(wid);
       const lvl = weaponLevels[wid] || 1;
@@ -870,15 +864,12 @@ function startWorld(worldId) {
   fpArms = createFirstPersonArms(characterConfig);
   camera.add(fpArms.mesh);
 
-  robotMesh = createRobotCompanion();
-  robotMesh.position.set(1.5, 2.5, 5.5);
-  scene.add(robotMesh);
-
   currentSpawn.copy(world.initialSpawn);
   playerPos.copy(world.initialSpawn);
   playerVel.set(0, 0, 0);
   onGround = false;
 
+  lives = 3;
   hearts = maxHearts;
   shields = 1;
   sessionCoins = data.coins || 25;
@@ -889,9 +880,10 @@ function startWorld(worldId) {
   invulnTimer = 0;
   unlockedTools.clear();
   (data.purchasedWeapons || ['sword']).forEach((w) => unlockedTools.add(w));
-  weaponLevels = { sword: 1, pistol: 1, spear: 1, freezer: 1, pickaxe: 1, ...(data.weaponLevels || {}) };
+  if (currentTheme.worldWeapon) unlockedTools.add(currentTheme.worldWeapon);
+  weaponLevels = { sword: 1, metralleta: 1, bazooka: 1, freezer: 1, pickaxe: 1, ...(data.weaponLevels || {}) };
   unlockedAccessories = new Set(data.unlockedAccessories || ['none', 'cape']);
-  equippedTool = 'sword';
+  equippedTool = currentTheme.worldWeapon || 'sword';
   playerChar.setTool(equippedTool);
   fpArms.setTool(equippedTool);
   renderHotbar();
@@ -909,6 +901,8 @@ function startWorld(worldId) {
   camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
   camera.rotation.set(0, 0, 0, 'YXZ');
 
+  gameoverScreen.classList.add('hidden');
+  gameoverScreen.classList.remove('flex');
   startScreen.classList.add('hidden');
   victoryScreen.classList.add('hidden');
   victoryScreen.classList.remove('flex');
@@ -986,6 +980,7 @@ function updateHeartsUI() {
   const full = '❤️'.repeat(Math.max(0, hearts));
   const empty = '🖤'.repeat(Math.max(0, maxHearts - hearts));
   hudHearts.textContent = full + empty;
+  hudLives.textContent = `Vidas: ${lives}`;
   hudShields.textContent = `🛡️${shields}`;
 }
 
@@ -1073,15 +1068,31 @@ function damagePlayer(amount = 1, reason = '¡Cuidado!') {
   if (reason === 'monster') invulnTimer = 1.2;
 
   if (hearts <= 0) {
+    lives--;
+    fallsCount++;
+    if (lives <= 0) {
+      triggerGameOver();
+      return;
+    }
     hearts = maxHearts;
     shields = 1;
     updateHeartsUI();
-    fallsCount++;
     respawnAtCheckpoint();
-    showToast('💔 ¡Reapareces en el Checkpoint con vida completa!', 'bg-rose-600/95 border-rose-300');
+    showToast(`💔 Perdiste 1 vida · Quedan ${lives} vidas`, 'bg-rose-600/95 border-rose-300');
   } else {
     showToast(`${reason} (-1 ❤️)`, 'bg-rose-600/95 border-rose-300');
   }
+}
+
+function triggerGameOver() {
+  gameState = 'PAUSED';
+  sound.stopMusic();
+  sound.error();
+  if (document.pointerLockElement) document.exitPointerLock();
+  interactPrompt.classList.add('hidden');
+  hud.classList.add('hidden');
+  gameoverScreen.classList.remove('hidden');
+  gameoverScreen.classList.add('flex');
 }
 
 function healPlayer(amount = 1) {
@@ -1100,8 +1111,8 @@ function respawnAtCheckpoint() {
 function performAttack() {
   if (gameState !== 'PLAYING' || attackCooldown > 0 || !equippedTool) return;
 
-  attackTimer = 0.25;
-  attackCooldown = 0.34;
+  attackTimer = 0.24;
+  attackCooldown = equippedTool === 'metralleta' ? 0.14 : equippedTool === 'bazooka' ? 0.55 : 0.32;
 
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
@@ -1111,23 +1122,36 @@ function performAttack() {
 
   if (equippedTool === 'sword' || equippedTool === 'pickaxe') {
     sound.swordSwing();
+    // Onda poderosa de espada con gran alcance y empuje
+    const slashWave = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.25, 0.8),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+    );
+    slashWave.position.copy(playerPos).add(new THREE.Vector3(0, 1.2, 0)).addScaledVector(dir, 1.8);
+    slashWave.lookAt(slashWave.position.clone().add(dir));
+    slashWave.userData = { vx: dir.x * 8, vy: 0, vz: dir.z * 8, life: 0.22 };
+    scene.add(slashWave);
+    fxParticles.push(slashWave);
+
     for (const m of world.monsters) {
       if (!m.alive) continue;
       const toM = new THREE.Vector3().subVectors(m.mesh.position, playerPos);
       toM.y = 0;
-      if (toM.length() < 3.4) {
-        hitMonster(m, 1 + dmgBonus);
+      if (toM.length() < 4.5) {
+        m.agitated = true;
+        m.mesh.position.addScaledVector(toM.normalize(), 1.8);
+        hitMonster(m, 2 + dmgBonus);
       }
     }
-  } else if (equippedTool === 'pistol' || equippedTool === 'spear' || equippedTool === 'freezer') {
-    if (equippedTool === 'spear') sound.spearThrow();
+  } else if (equippedTool === 'metralleta' || equippedTool === 'bazooka' || equippedTool === 'freezer') {
+    if (equippedTool === 'bazooka') sound.spearThrow();
     else sound.laserShoot();
 
-    const isSpear = equippedTool === 'spear';
+    const isBazooka = equippedTool === 'bazooka';
     const isFreeze = equippedTool === 'freezer';
     const projMesh = new THREE.Mesh(
-      isSpear ? SHARED_SPEAR_GEO : SHARED_BOLT_GEO,
-      new THREE.MeshBasicMaterial({ color: isFreeze ? 0xbae6fd : isSpear ? 0xf43f5e : 0x22d3ee })
+      isBazooka ? new THREE.BoxGeometry(0.32, 0.32, 0.85) : SHARED_BOLT_GEO,
+      new THREE.MeshBasicMaterial({ color: isFreeze ? 0xbae6fd : isBazooka ? 0xf97316 : 0xfacc15 })
     );
     const spawnOrigin = playerPos.clone().add(new THREE.Vector3(0, 1.35, 0)).addScaledVector(dir, 0.7);
     projMesh.position.copy(spawnOrigin);
@@ -1136,10 +1160,11 @@ function performAttack() {
 
     projectiles.push({
       mesh: projMesh,
-      vel: dir.clone().multiplyScalar(isSpear ? 24 : 30),
+      vel: dir.clone().multiplyScalar(isBazooka ? 22 : 34),
       life: 1.6,
       freeze: isFreeze,
-      damage: (isSpear ? 2 : 1) + dmgBonus
+      explosive: isBazooka,
+      damage: (isBazooka ? 3 : 1) + dmgBonus
     });
   }
 }
@@ -1206,11 +1231,13 @@ function openKeypad(item) {
   gameState = 'KEYPAD';
 
   keypadTitle.textContent = `🔐 ${item.label.toUpperCase()}`;
-  keypadRewardBadge.textContent = item.rewardTool
-    ? `Recompensa: ${TOOL_DEFS[item.rewardTool].icon} ${TOOL_DEFS[item.rewardTool].name} + 10 🪙`
-    : item.rewardType === 'heal'
-      ? 'Recompensa: +1 ❤️ / +10 🪙'
-      : 'Recompensa: Abrir Puerta + 15 🪙';
+  keypadRewardBadge.textContent = item.kind === 'wizard'
+    ? 'Recompensa del Mago: +1 ❤️ (o +20 🪙 si estás lleno)'
+    : item.rewardTool
+      ? `Recompensa: ${TOOL_DEFS[item.rewardTool].icon} ${TOOL_DEFS[item.rewardTool].name} + 10 🪙`
+      : item.rewardType === 'heal'
+        ? 'Recompensa: +1 ❤️ / +10 🪙'
+        : 'Recompensa: Abrir Puerta + 15 🪙';
   keypadQuestion.textContent = item.puzzle.question;
   keypadHintBox.classList.add('hidden');
   keypadHintBox.textContent = '';
@@ -1253,7 +1280,16 @@ function submitKeypadAnswer() {
     runCoinsEarned += bonusCoins;
     activeInteractable.markSolved();
 
-    if (activeInteractable.rewardType === 'door') {
+    if (activeInteractable.kind === 'wizard') {
+      if (hearts < maxHearts) {
+        healPlayer(1);
+        showBigReward('🧙', '+1 CORAZÓN', 'El Mago restauró tu salud', 'border-purple-400');
+      } else {
+        sessionCoins += 20;
+        runCoinsEarned += 20;
+        showBigReward('🧙', '+20 MONEDAS', '¡Salud completa! Premio del Mago', 'border-amber-400');
+      }
+    } else if (activeInteractable.rewardType === 'door') {
       sound.doorOpen();
       activeInteractable.onSolve();
       showBigReward('🪙', `+${bonusCoins} MONEDAS`, '¡Puerta desbloqueada!', 'border-yellow-400');
@@ -1412,13 +1448,6 @@ function updatePhysics(dt) {
   }
   if (fpArms) fpArms.animate(dt, isMoving && onGround, attackTimer);
 
-  // Compañero Robot Bit-Bot flotando al lado del jugador
-  if (robotMesh) {
-    const targetRobot = new THREE.Vector3(playerPos.x + 1.35, playerPos.y + 1.85 + Math.sin(elapsedSeconds * 3) * 0.15, playerPos.z + 0.6);
-    robotMesh.position.lerp(targetRobot, 0.08);
-    robotMesh.rotation.y = yaw;
-  }
-
   if (characterConfig.viewMode === 'first_person') {
     camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
   } else {
@@ -1456,7 +1485,7 @@ function updateWorldLogic(dt) {
     }
   }
 
-  // Cristales y Portales girando
+  // Cristales, Hongos de Vida y Portales girando
   for (const c of world.collectibles) {
     if (c.collected) continue;
     c.mesh.rotation.y += dt * 2.2;
@@ -1464,14 +1493,20 @@ function updateWorldLogic(dt) {
       c.collected = true;
       scene.remove(c.mesh);
       sound.chestOpen();
-      sessionCoins += c.coins;
-      runCoinsEarned += c.coins;
-      const data = db.getData();
-      data.crystals[c.crystalType] = (data.crystals[c.crystalType] || 0) + 1;
-      db.save({ crystals: data.crystals });
-      updateHUD();
-      showBigReward('💎', '+1 DIAMANTE CRISTAL', `+${c.coins} 🪙 Monedas extra`, 'border-cyan-400');
-      robotSay('¡Encontraste un Cristal secreto! Tu poder matemático crece.');
+      if (c.kind === 'mushroom') {
+        lives++;
+        updateHUD();
+        triggerSuccessFX();
+        showBigReward('🍄', '+1 VIDA EXTRA', `Ahora tienes ${lives} vidas`, 'border-emerald-400');
+      } else {
+        sessionCoins += c.coins;
+        runCoinsEarned += c.coins;
+        const data = db.getData();
+        data.crystals[c.crystalType] = (data.crystals[c.crystalType] || 0) + 1;
+        db.save({ crystals: data.crystals });
+        updateHUD();
+        showBigReward('💎', '+1 DIAMANTE CRISTAL', `+${c.coins} 🪙 Monedas extra`, 'border-cyan-400');
+      }
     }
   }
 
@@ -1505,19 +1540,26 @@ function updateWorldLogic(dt) {
 
     if (m.frozenTimer > 0) {
       m.frozenTimer -= dt;
-    } else if (sameLevel && distToPlayer < (5 + agg * 3)) {
+    } else if (agg === 6 && !m.agitated) {
+      // Pájaro Bravo: tranquilo hasta que lo molestas (< 5.5m)
+      m.mesh.position.y = m.y + Math.sin(elapsedSeconds * 4 + m.hopPhase) * 0.25;
+      if (sameLevel && distToPlayer < 5.5) {
+        m.agitated = true;
+        showToast('🐦 ¡Molestaste al Pájaro! ¡Te persigue!', 'bg-amber-600/95 border-amber-300');
+      }
+    } else if (sameLevel && (m.agitated && agg === 6 ? distToPlayer < 18 : distToPlayer < (5 + agg * 3))) {
       // Persecución activa según agresividad
       const nx = dx / Math.max(0.01, distToPlayer);
       const nz = dz / Math.max(0.01, distToPlayer);
-      const chaseSpeed = m.speed * (agg === 3 ? 1.25 : 1.0);
+      const chaseSpeed = m.speed * (agg === 3 || agg === 6 ? 1.25 : 1.0);
       m.mesh.position.x += nx * chaseSpeed * dt;
       m.mesh.position.z += nz * chaseSpeed * dt;
       m.mesh.rotation.y = Math.atan2(nx, nz);
 
-      // Nivel 1 (Rana) y Nivel 3 (Avispa) saltan/zigzaguean al atacar
-      if (agg === 1 || agg === 3) {
-        m.hopPhase = (m.hopPhase || 0) + dt * (agg === 3 ? 10 : 7);
-        m.mesh.position.y = m.y + Math.abs(Math.sin(m.hopPhase)) * (agg === 3 ? 0.9 : 0.65);
+      // Nivel 1 (Rana), Nivel 3 (Avispa) y Pájaro (6) saltan/vuelan al atacar
+      if (agg === 1 || agg === 3 || agg === 6) {
+        m.hopPhase = (m.hopPhase || 0) + dt * (agg === 3 || agg === 6 ? 11 : 7);
+        m.mesh.position.y = m.y + Math.abs(Math.sin(m.hopPhase)) * (agg === 3 || agg === 6 ? 0.95 : 0.65);
       }
 
       // Nivel 4 (Guardián Tirador) dispara proyectiles de energía roja
@@ -1580,8 +1622,23 @@ function updateWorldLogic(dt) {
     for (const m of world.monsters) {
       if (!m.alive) continue;
       const d = p.mesh.position.distanceTo(m.mesh.position.clone().add(new THREE.Vector3(0, 0.7, 0)));
-      if (d < 1.05) {
-        hitMonster(m, p.damage, p.freeze);
+      if (d < 5.0 && m.aggression === 6) m.agitated = true;
+      if (d < 1.15) {
+        if (p.explosive) {
+          // Explosión de área de la Bazooca
+          triggerSuccessFX(p.mesh.position);
+          cameraShakeTimer = 0.22;
+          for (const target of world.monsters) {
+            if (!target.alive) continue;
+            if (target.mesh.position.distanceTo(p.mesh.position) < 5.0) {
+              target.agitated = true;
+              hitMonster(target, p.damage);
+            }
+          }
+        } else {
+          m.agitated = true;
+          hitMonster(m, p.damage, p.freeze);
+        }
         hit = true;
         break;
       }
@@ -1658,7 +1715,7 @@ function tryInteract() {
   }
   if (!nearest) return false;
 
-  if (nearest.kind === 'math_pedestal') {
+  if (nearest.kind === 'math_pedestal' || nearest.kind === 'wizard') {
     openKeypad(nearest);
   } else if (nearest.kind === 'minigame') {
     openMinigameStation(nearest);
@@ -1929,6 +1986,15 @@ function setupEventListeners() {
     pauseScreen.classList.add('hidden');
     pauseScreen.classList.remove('flex');
     hud.classList.add('hidden');
+    refreshMenuUI();
+    startScreen.classList.remove('hidden');
+    gameState = 'MENU';
+  });
+
+  document.getElementById('btn-gameover-retry').addEventListener('click', () => startWorld(currentWorldId));
+  document.getElementById('btn-gameover-menu').addEventListener('click', () => {
+    gameoverScreen.classList.add('hidden');
+    gameoverScreen.classList.remove('flex');
     refreshMenuUI();
     startScreen.classList.remove('hidden');
     gameState = 'MENU';

@@ -66,11 +66,11 @@ export const HERO_PRESETS = {
 };
 
 export const TOOL_DEFS = {
-  sword: { id: 'sword', name: 'Espada Láser', icon: '🗡️', desc: 'Corta monstruos de cerca', price: 0 },
-  pistol: { id: 'pistol', name: 'Pistola de Suma', icon: '🔫', desc: 'Dispara rayos de energía', price: 20 },
-  spear: { id: 'spear', name: 'Lanzador Múltiple', icon: '🔱', desc: 'Lanzas de alto daño', price: 30 },
-  freezer: { id: 'freezer', name: 'Congelador Numérico', icon: '❄️', desc: 'Congela enemigos por 5s', price: 35 },
-  pickaxe: { id: 'pickaxe', name: 'Pico de Cristal', icon: '⛏️', desc: 'Destruye barreras', price: 0 }
+  sword:      { id: 'sword',      name: 'Espada Destructora', icon: '🗡️', desc: 'Onda cortante poderosa',    price: 0 },
+  metralleta: { id: 'metralleta', name: 'Metralleta Rápida',  icon: '🔫', desc: 'Ráfaga veloz de balas',     price: 20 },
+  bazooka:    { id: 'bazooka',    name: 'Bazooca Explosiva',  icon: '🚀', desc: 'Explosión de gran alcance', price: 35 },
+  freezer:    { id: 'freezer',    name: 'Congelador',         icon: '❄️', desc: 'Congela enemigos por 5s',   price: 30 },
+  pickaxe:    { id: 'pickaxe',    name: 'Pico de Cristal',    icon: '⛏️', desc: 'Destruye barreras',         price: 0 }
 };
 
 export function createToolMesh(toolId) {
@@ -86,33 +86,38 @@ export function createToolMesh(toolId) {
     );
     blade.position.y = 0.52;
     group.add(hilt, guard, blade);
-  } else if (toolId === 'pistol' || toolId === 'freezer') {
+  } else if (toolId === 'metralleta' || toolId === 'freezer') {
     const isIce = toolId === 'freezer';
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
     const barrel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.14, 0.45),
+      new THREE.BoxGeometry(0.14, 0.16, 0.58),
       new THREE.MeshStandardMaterial({
-        color: isIce ? 0xbae6fd : 0x22d3ee,
-        emissive: isIce ? 0x38bdf8 : 0x0891b2,
-        emissiveIntensity: 0.6
+        color: isIce ? 0xbae6fd : 0x475569,
+        emissive: isIce ? 0x38bdf8 : 0x0f172a,
+        emissiveIntensity: 0.4
       })
     );
-    barrel.position.set(0, 0.12, -0.14);
+    barrel.position.set(0, 0.12, -0.18);
     const tip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.14, 0.08),
+      new THREE.BoxGeometry(0.14, 0.14, 0.1),
       new THREE.MeshStandardMaterial({ color: isIce ? 0xffffff : 0xfacc15, emissive: isIce ? 0x7dd3fc : 0xeab308, emissiveIntensity: 0.7 })
     );
-    tip.position.set(0, 0.12, -0.38);
+    tip.position.set(0, 0.12, -0.48);
     group.add(grip, barrel, tip);
-  } else if (toolId === 'spear') {
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 0.08), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-    shaft.position.y = 0.35;
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.32, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.6 })
+  } else if (toolId === 'bazooka') {
+    const tube = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 0.95, 10),
+      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 })
     );
-    head.position.y = 0.98;
-    group.add(shaft, head);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.16, -0.18);
+    const muzzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.17, 0.17, 0.14, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.5 })
+    );
+    muzzle.rotation.x = Math.PI / 2;
+    muzzle.position.set(0, 0.16, -0.65);
+    group.add(tube, muzzle);
   } else if (toolId === 'pickaxe') {
     const stick = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.68, 0.09), new THREE.MeshStandardMaterial({ color: 0x92400e }));
     stick.position.y = 0.24;
@@ -403,6 +408,69 @@ export function createRobotCompanion() {
   return group;
 }
 
+/**
+ * Hongo 3D único estilo clásico para ganar +1 Vida Extra.
+ */
+export function createMushroomMesh() {
+  const group = new THREE.Group();
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.28, 0.42, 10),
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+  );
+  stem.position.y = 0.21;
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.35 })
+  );
+  cap.position.y = 0.38;
+  const spot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  spot.position.set(0, 0.72, 0.25);
+  group.add(stem, cap, spot);
+  return group;
+}
+
+/**
+ * Mago Sabio 3D que hace preguntas matemáticas para dar corazones o monedas.
+ */
+export function createWizardMesh() {
+  const group = new THREE.Group();
+  const robe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.48, 1.15, 10),
+    new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.5 })
+  );
+  robe.position.y = 0.58;
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.42, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0xfde68a })
+  );
+  head.position.y = 1.35;
+  const hatBrim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12),
+    new THREE.MeshStandardMaterial({ color: 0x4c1d95 })
+  );
+  hatBrim.position.y = 1.56;
+  const hatCone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.3, 0.6, 10),
+    new THREE.MeshStandardMaterial({ color: 0x5b21b6, emissive: 0x6d28d9, emissiveIntensity: 0.3 })
+  );
+  hatCone.position.y = 1.88;
+  const staff = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x92400e })
+  );
+  staff.position.set(0.5, 0.75, 0.15);
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.15, 0),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  orb.position.set(0.5, 1.55, 0.15);
+  group.add(robe, head, hatBrim, hatCone, staff, orb);
+  return group;
+}
+
 export function createCrystalMesh(hexColor = 0x22d3ee) {
   const mesh = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.52, 0),
@@ -444,7 +512,9 @@ export function createPortalMesh(hexColor = 0xa855f7) {
       1: '#22c55e', // Verde vibrante (Rana)
       2: '#f97316', // Naranja cazador (Lobo)
       3: '#eab308', // Amarillo alerta (Avispa/Águila)
-      4: '#ef4444'  // Rojo intenso (Guardián Tirador)
+      4: '#ef4444', // Rojo intenso (Guardián Tirador)
+      5: '#4d7c0f', // Verde oscuro (Zombie)
+      6: '#38bdf8'  // Azul cielo (Pájaro Bravo)
     };
     const mainColor = levelColors[aggressionLevel] || colorHex;
 
@@ -500,6 +570,39 @@ export function createPortalMesh(hexColor = 0xa855f7) {
       const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.08), eyeMat);
       eyeR.position.set(0.22, 1.2, 0.56);
       group.add(body, wingL, wingR, eyeL, eyeR);
+    } else if (aggressionLevel === 5) {
+      // Zombie con brazos extendidos
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.45), new THREE.MeshStandardMaterial({ color: 0x1d4ed8 }));
+      torso.position.y = 0.75;
+      torso.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), bodyMat);
+      head.position.y = 1.52;
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.7), bodyMat);
+      armL.position.set(-0.48, 1.05, 0.35);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.7), bodyMat);
+      armR.position.set(0.48, 1.05, 0.35);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      eyeL.position.set(-0.14, 1.56, 0.28);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.06), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      eyeR.position.set(0.14, 1.56, 0.28);
+      group.add(torso, head, armL, armR, eyeL, eyeR);
+    } else if (aggressionLevel === 6) {
+      // Pájaro Bravo (tranquilo hasta que lo molestan)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.85), bodyMat);
+      body.position.y = 1.6;
+      body.castShadow = true;
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 1.6, 0.55);
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.4), bodyMat);
+      wingL.position.set(-0.68, 1.65, 0);
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.4), bodyMat);
+      wingR.position.set(0.68, 1.65, 0);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), eyeMat);
+      eyeL.position.set(-0.18, 1.72, 0.42);
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), eyeMat);
+      eyeR.position.set(0.18, 1.72, 0.42);
+      group.add(body, beak, wingL, wingR, eyeL, eyeR);
     } else {
       // Nivel 4: Guardián Tirador (muñequito armado con cañón frontal)
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.4, 1.0), bodyMat);

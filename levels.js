@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { createMonsterMesh, createCrystalMesh, createPortalMesh, TOOL_DEFS } from './character.js';
+import {
+  createMonsterMesh,
+  createCrystalMesh,
+  createPortalMesh,
+  createMushroomMesh,
+  createWizardMesh,
+  TOOL_DEFS
+} from './character.js';
 
 /**
  * levels.js
@@ -371,22 +378,22 @@ export function buildThemedWorld(scene, theme, puzzles) {
   const WALL_H = 14;
 
   const toolRewards = [
-    { tool: 'sword',   type: 'tool', label: 'Espada Láser' },
-    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
-    { tool: 'pistol',  type: 'tool', label: 'Pistola de Suma' },
-    { tool: 'pickaxe', type: 'tool', label: 'Pico de Cristal' },
-    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
-    { tool: 'spear',   type: 'tool', label: 'Lanzador Múltiple' },
-    { tool: null,      type: 'heal', label: 'Escudo Extra (+1 🛡️)' },
-    { tool: 'freezer', type: 'tool', label: 'Congelador Numérico' },
-    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
-    { tool: null,      type: 'heal', label: 'Carga Energía (+1 ❤️)' },
-    { tool: 'pistol',  type: 'tool', label: 'Mejora Pistola (+15 🪙)' },
-    { tool: 'pickaxe', type: 'tool', label: 'Pico Reforzado (+15 🪙)' },
-    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
-    { tool: 'spear',   type: 'tool', label: 'Lanza Dorada (+15 🪙)' },
-    { tool: null,      type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
-    { tool: null,      type: 'heal', label: 'Tesoro Monedas (+20 🪙)' }
+    { tool: 'sword',      type: 'tool', label: 'Espada Destructora' },
+    { tool: null,         type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'metralleta', type: 'tool', label: 'Metralleta Rápida' },
+    { tool: 'pickaxe',    type: 'tool', label: 'Pico de Cristal' },
+    { tool: null,         type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'bazooka',    type: 'tool', label: 'Bazooca Explosiva' },
+    { tool: null,         type: 'heal', label: 'Escudo Extra (+1 🛡️)' },
+    { tool: 'freezer',    type: 'tool', label: 'Congelador Numérico' },
+    { tool: null,         type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: null,         type: 'heal', label: 'Carga Energía (+1 ❤️)' },
+    { tool: 'metralleta', type: 'tool', label: 'Mejora Metralleta (+15 🪙)' },
+    { tool: 'pickaxe',    type: 'tool', label: 'Pico Reforzado (+15 🪙)' },
+    { tool: null,         type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: 'bazooka',    type: 'tool', label: 'Mejora Bazooca (+15 🪙)' },
+    { tool: null,         type: 'heal', label: 'Poción de Vida (+1 ❤️)' },
+    { tool: null,         type: 'heal', label: 'Tesoro Monedas (+20 🪙)' }
   ];
 
   let toolIdx = 0;
@@ -538,8 +545,41 @@ export function buildThemedWorld(scene, theme, puzzles) {
       });
     }
 
-    // Animales y muñequitos enemigos en 4 niveles de agresividad
-    const enemySections = { 2: 1, 3: 1, 4: 2, 5: 2, 6: 3, 7: 3, 8: 4, 9: 4 };
+    // Magos Sabios (Secciones 3 y 8): dan ❤️ o 🪙 si ya tienes vida completa
+    if (sec === 3 || sec === 8) {
+      const wiz = createWizardMesh();
+      const wx = sec === 3 ? -7.5 : 7.5;
+      const wz = zMid - 4.0;
+      wiz.position.set(wx, floorY, wz);
+      scene.add(wiz);
+
+      interactables.push({
+        kind: 'wizard',
+        label: '🧙 Hablar con el Mago Sabio',
+        puzzle: puzzles.tools[(sec * 2) % puzzles.tools.length],
+        position: new THREE.Vector3(wx, floorY + 1.2, wz),
+        solved: false,
+        markSolved() { this.solved = true; }
+      });
+    }
+
+    // Hongo Único de Vida Extra (difícil de alcanzar en torre alta de la Sección 6)
+    if (sec === 6) {
+      createBlock(scene, colliders, { x: -7.5, y: floorY + 1.0, z: zMid - 3.5, w: 2.2, h: 2.0, d: 2.2, color: '#ef4444' });
+      createBlock(scene, colliders, { x: -7.5, y: floorY + 2.2, z: zMid - 6.5, w: 2.2, h: 4.4, d: 2.2, color: '#facc15' });
+      const mush = createMushroomMesh();
+      mush.position.set(-7.5, floorY + 4.4, zMid - 6.5);
+      scene.add(mush);
+      collectibles.push({
+        kind: 'mushroom',
+        mesh: mush,
+        position: mush.position,
+        collected: false
+      });
+    }
+
+    // Animales, Zombies, Pájaros Bravos y Muñequitos enemigos
+    const enemySections = { 2: 1, 3: 2, 4: 6, 5: 5, 6: 3, 7: 6, 8: 4, 9: 5 };
     if (enemySections[sec]) {
       const agg = enemySections[sec];
       const mMesh = createMonsterMesh(theme.monsterColor, agg);
@@ -549,16 +589,17 @@ export function buildThemedWorld(scene, theme, puzzles) {
 
       monsters.push({
         mesh: mMesh,
-        aggression: agg, // 1: Rana, 2: Lobo, 3: Avispa, 4: Guardián Tirador
+        aggression: agg, // 1: Rana, 2: Lobo, 3: Avispa, 4: Tirador, 5: Zombie, 6: Pájaro Bravo
         baseX: 0,
         baseZ: mz,
         z: mz,
         y: floorY,
         range: 6.5,
-        speed: 2.2 + agg * 0.85,
+        speed: agg === 6 ? 5.2 : agg === 5 ? 3.2 : 2.2 + agg * 0.85,
         dir: sec % 2 === 0 ? 1 : -1,
         hp: agg === 1 ? 1 : agg === 4 ? 3 : 2,
         alive: true,
+        agitated: agg !== 6, // Los pájaros empiezan tranquilos hasta que los molestan
         frozenTimer: 0,
         flashTimer: 0,
         shootCooldown: 1.5,

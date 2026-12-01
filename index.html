@@ -133,8 +133,9 @@
           <span id="hud-timer" class="font-mono-led font-bold text-sm">00:00</span>
         </div>
 
-        <!-- Vidas y Escudos -->
+        <!-- Vidas (3), Corazones y Escudos -->
         <div class="bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/60 rounded-xl px-3 py-1.5 shadow-lg flex items-center gap-2">
+          <span id="hud-lives" class="text-xs font-extrabold text-amber-300 bg-slate-800 px-2 py-0.5 rounded-lg">Vidas: 3</span>
           <span id="hud-hearts" class="text-base md:text-lg tracking-wide">❤️❤️❤️❤️❤️</span>
           <span id="hud-shields" class="text-sm font-bold text-sky-300">🛡️1</span>
         </div>
@@ -532,6 +533,19 @@
         <button id="btn-keypad-clear" class="arcade-btn btn-red py-2.5 rounded-xl font-extrabold text-sm border border-red-400 cursor-pointer">BORRAR</button>
         <button class="num-btn arcade-btn btn-slate py-2.5 rounded-xl font-extrabold text-2xl border border-slate-500 cursor-pointer" data-num="0">0</button>
         <button id="btn-keypad-submit" class="arcade-btn btn-green py-2.5 rounded-xl font-extrabold text-sm border border-emerald-300 cursor-pointer">VERIFICAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE GAME OVER -->
+  <div id="gameover-screen" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="max-w-md w-full bg-slate-900 border-4 border-rose-500 rounded-3xl p-6 text-center shadow-2xl animate-pop">
+      <div class="text-5xl mb-2">💀</div>
+      <h2 class="text-3xl font-extrabold text-rose-400 mb-1">¡GAME OVER!</h2>
+      <p class="game-readable text-slate-300 mb-5">Se acabaron tus 3 vidas y perdiste los checkpoints. ¡Vuelve a intentarlo desde el inicio del mundo!</p>
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-gameover-retry" class="arcade-btn btn-green py-3.5 rounded-2xl font-extrabold text-lg border border-emerald-300 cursor-pointer">🔁 Reintentar Mundo (3 Vidas)</button>
+        <button id="btn-gameover-menu" class="arcade-btn btn-slate py-2.5 rounded-2xl font-bold text-sm border border-slate-500 cursor-pointer">🏠 Menú Principal</button>
       </div>
     </div>
   </div>
